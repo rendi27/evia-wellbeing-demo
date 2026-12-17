@@ -995,9 +995,37 @@
         return true;
       }
 
-      async function resolveAvailableModel(apiKey) {
-        if (cachedModelName && isTextChatModelName(cachedModelName)) return cachedModelName;
-        cachedModelName = "";
+      function scoreModelPriority(cleanName) {
+        var n = cleanName.toLowerCase();
+        if (n === "gemini-2.5-flash") return 100;
+        if (n.indexOf("gemini-2.5-flash") === 0) return 90;
+        if (n === "gemini-2.0-flash") return 85;
+        if (n.indexOf("gemini-2.0-flash") === 0) return 80;
+        if (n.indexOf("gemini-1.5-flash") !== -1) return 70;
+        if (n.indexOf("flash") !== -1) return 60;
+        if (n.indexOf("gemini-2.5-pro") !== -1) return 50;
+        if (n.indexOf("gemini") !== -1) return 40;
+        return 10;
+      }
+
+      async function callGenerateContent(apiKey, modelName, contents) {
+        var endpoint = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(modelName) + ":generateContent?key=" + encodeURIComponent(apiKey);
+        return await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            system_instruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
+            contents: contents,
+            generationConfig: {
+              temperature: 0.85,
+              maxOutputTokens: 420
+            }
+          })
+        });
+      }
+
+      async function buildCandidateModels(apiKey) {
+        var candidates = [];
 
         try {
           var listUrl = "https://generativelanguage.googleapis.com/v1beta/models?key=" + encodeURIComponent(apiKey);
@@ -1005,79 +1033,68 @@
           if (listRes.ok) {
             var listData = await listRes.json();
             var models = Array.isArray(listData.models) ? listData.models : [];
-            var supportedTextModels = models.filter(function(m) {
-              var methods = m.supportedGenerationMethods || [];
-              var cleanName = (m.name || "").replace(/^models\//, "");
-              return methods.indexOf("generateContent") !== -1 && cleanName && isTextChatModelName(cleanName);
-            });
+            var fromApi = models
+              .filter(function(m) {
+                var methods = m.supportedGenerationMethods || [];
+                var cleanName = (m.name || "").replace(/^models\//, "");
+                return methods.indexOf("generateContent") !== -1 && cleanName && isTextChatModelName(cleanName);
+              })
+              .map(function(m) { return (m.name || "").replace(/^models\//, ""); })
+              .sort(function(a, b) { return scoreModelPriority(b) - scoreModelPriority(a); });
 
-            var preferredKeywords = [
-              "gemini-2.5-flash",
-              "gemini-2.0-flash",
-              "gemini-1.5-flash",
-              "gemini-2.5-pro",
-              "flash",
-              "gemini"
-            ];
-            for (var k = 0; k < preferredKeywords.length; k++) {
-              var kw = preferredKeywords[k];
-              var found = supportedTextModels.find(function(m) {
-                var cleanName = m.name.replace(/^models\//, "");
-                return cleanName.indexOf(kw) !== -1;
-              });
-              if (found) {
-                cachedModelName = found.name.replace(/^models\//, "");
-                refreshKeyBadge();
-                return cachedModelName;
-              }
-            }
+            candidates = candidates.concat(fromApi);
+          }
+        } catch (e) {}
 
-            if (supportedTextModels.length > 0) {
-              cachedModelName = supportedTextModels[0].name.replace(/^models\//, "");
-              refreshKeyBadge();
-              return cachedModelName;
+        var defaults = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash-latest", "gemini-1.5-flash"];
+        for (var i = 0; i < defaults.length; i++) {
+          if (isTextChatModelName(defaults[i]) && candidates.indexOf(defaults[i]) === -1) {
+            candidates.push(defaults[i]);
+          }
+        }
+        return candidates;
+      }
+
+      function parseGeminiResponseJson(rawText) {
+        var cleaned = decodeEscapes(rawText.replace(/^```(?:json)?\s*|\s*```$/gi, "").trim());
+        var replyText = cleaned;
+        var newScore = currentMoodScore;
+        var newStatus = currentMoodStatus;
+        var scoreChanged = false;
+        var scoreReason = "";
+
+        try {
+          var jsonMatch = cleaned.match(/\{[\s\S]*\}/);
+          var parsed = JSON.parse(jsonMatch ? jsonMatch[0] : cleaned);
+          if (parsed && typeof parsed.reply === "string" && parsed.reply.trim()) {
+            replyText = decodeEscapes(parsed.reply.trim());
+          }
+          if (parsed && typeof parsed.ai_mood_score !== "undefined" && parsed.ai_mood_score !== null) {
+            var cand = Math.max(15, Math.min(95, Math.round(Number(parsed.ai_mood_score))));
+            if (!isNaN(cand) && Math.abs(cand - currentMoodScore) >= 4) {
+              newScore = cand;
+              newStatus = statusFromScore(cand);
+              scoreChanged = true;
             }
           }
-        } catch (e) {
-          // Lanjut ke daftar fallback model teks jika endpoint list models gagal
-        }
+          if (parsed && typeof parsed.score_reason === "string") {
+            scoreReason = decodeEscapes(parsed.score_reason.trim());
+          }
+        } catch (parseErr) {}
 
-        var fallbackCandidates = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash-latest", "gemini-1.5-flash"];
-        for (var i = 0; i < fallbackCandidates.length; i++) {
-          var cand = fallbackCandidates[i];
-          if (!isTextChatModelName(cand)) continue;
-          var testUrl = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(cand) + ":generateContent?key=" + encodeURIComponent(apiKey);
-          try {
-            var probe = await fetch(testUrl, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                contents: [{ role: "user", parts: [{ text: "ping" }] }],
-                generationConfig: { maxOutputTokens: 8 }
-              })
-            });
-            if (probe.ok) {
-              cachedModelName = cand;
-              refreshKeyBadge();
-              return cachedModelName;
-            }
-          } catch (e2) {}
-        }
-
-        return "";
+        return {
+          reply: replyText,
+          new_score: newScore,
+          new_status: newStatus,
+          score_changed: scoreChanged,
+          score_reason: scoreReason
+        };
       }
 
       async function askGeminiLive(userMessage, mode) {
         var apiKey = getApiKey();
         if (!apiKey) {
           return smartContextualFallback(userMessage, currentMoodScore);
-        }
-
-        var modelName = await resolveAvailableModel(apiKey);
-        if (!modelName) {
-          var fbNoModel = smartContextualFallback(userMessage, currentMoodScore);
-          fbNoModel.reply = fbNoModel.reply + " (Catatan: Tidak ditemukan model Gemini teks yang aktif untuk API key ini.)";
-          return fbNoModel;
         }
 
         var promptText = [
@@ -1091,82 +1108,63 @@
           { role: "user", parts: [{ text: promptText }] }
         ]);
 
-        var endpoint = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(modelName) + ":generateContent?key=" + encodeURIComponent(apiKey);
-
-        try {
-          var res = await fetch(endpoint, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              system_instruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
-              contents: contents,
-              generationConfig: {
-                temperature: 0.85,
-                maxOutputTokens: 420
-              }
-            })
-          });
-
-          if (!res.ok) {
-            if (res.status === 404 || res.status === 400) {
-              cachedModelName = "";
-              refreshKeyBadge();
-            }
-            var fb = smartContextualFallback(userMessage, currentMoodScore);
-            fb.reply = fb.reply + " (Catatan: API Gemini merespons status " + res.status + " pada model " + modelName + ".)";
-            return fb;
-          }
-
-          var data = await res.json();
-          var rawText = "";
-          if (data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) {
-            rawText = data.candidates[0].content.parts.map(function(p) { return p.text || ""; }).join("").trim();
-          }
-
-          var cleaned = decodeEscapes(rawText.replace(/^```(?:json)?\s*|\s*```$/gi, "").trim());
-          var replyText = cleaned;
-          var newScore = currentMoodScore;
-          var newStatus = currentMoodStatus;
-          var scoreChanged = false;
-          var scoreReason = "";
-
-          try {
-            var jsonMatch = cleaned.match(/\{[\s\S]*\}/);
-            var parsed = JSON.parse(jsonMatch ? jsonMatch[0] : cleaned);
-            if (parsed && typeof parsed.reply === "string" && parsed.reply.trim()) {
-              replyText = decodeEscapes(parsed.reply.trim());
-            }
-            if (parsed && typeof parsed.ai_mood_score !== "undefined" && parsed.ai_mood_score !== null) {
-              var cand = Math.max(15, Math.min(95, Math.round(Number(parsed.ai_mood_score))));
-              if (!isNaN(cand) && Math.abs(cand - currentMoodScore) >= 4) {
-                newScore = cand;
-                newStatus = statusFromScore(cand);
-                scoreChanged = true;
-              }
-            }
-            if (parsed && typeof parsed.score_reason === "string") {
-              scoreReason = decodeEscapes(parsed.score_reason.trim());
-            }
-          } catch (parseErr) {
-            // Jika model membalas teks biasa non-JSON, gunakan teks bersihnya langsung
-          }
-
-          conversationHistory.push({ role: "user", parts: [{ text: userMessage }] });
-          conversationHistory.push({ role: "model", parts: [{ text: replyText }] });
-          if (conversationHistory.length > 14) {
-            conversationHistory = conversationHistory.slice(-14);
-          }
-
-          return {
-            reply: replyText,
-            new_score: newScore,
-            new_status: newStatus,
-            score_changed: scoreChanged,
-            score_reason: scoreReason
-          };
-        } catch (netErr) {
-          return smartContextualFallback(userMessage, currentMoodScore);
+        var orderedModels = [];
+        if (cachedModelName && isTextChatModelName(cachedModelName)) {
+          orderedModels.push(cachedModelName);
         }
+        var discovered = await buildCandidateModels(apiKey);
+        for (var d = 0; d < discovered.length; d++) {
+          if (orderedModels.indexOf(discovered[d]) === -1) {
+            orderedModels.push(discovered[d]);
+          }
+        }
+
+        var lastErrorStatus = 0;
+        var lastErrorModel = "";
+
+        for (var i = 0; i < orderedModels.length; i++) {
+          var modelName = orderedModels[i];
+          try {
+            var res = await callGenerateContent(apiKey, modelName, contents);
+            if (!res.ok) {
+              lastErrorStatus = res.status;
+              lastErrorModel = modelName;
+              if (cachedModelName === modelName) {
+                cachedModelName = "";
+                refreshKeyBadge();
+              }
+              if (res.status === 404 || res.status === 400) {
+                continue;
+              }
+              break;
+            }
+
+            var data = await res.json();
+            var rawText = "";
+            if (data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) {
+              rawText = data.candidates[0].content.parts.map(function(p) { return p.text || ""; }).join("").trim();
+            }
+
+            cachedModelName = modelName;
+            refreshKeyBadge();
+
+            var parsedResult = parseGeminiResponseJson(rawText);
+            conversationHistory.push({ role: "user", parts: [{ text: userMessage }] });
+            conversationHistory.push({ role: "model", parts: [{ text: parsedResult.reply }] });
+            if (conversationHistory.length > 14) {
+              conversationHistory = conversationHistory.slice(-14);
+            }
+            return parsedResult;
+          } catch (netErr) {
+            lastErrorModel = modelName;
+          }
+        }
+
+        var fb = smartContextualFallback(userMessage, currentMoodScore);
+        if (lastErrorStatus) {
+          fb.reply = fb.reply + " (Catatan: API Gemini merespons status " + lastErrorStatus + (lastErrorModel ? (" pada model " + lastErrorModel) : "") + ".)";
+        }
+        return fb;
       }
 
       function applyAiScoreUpdate(payload) {
