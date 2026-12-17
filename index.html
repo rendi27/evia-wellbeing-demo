@@ -388,7 +388,7 @@
     <div class="ev-top">
       <div>
         <div style="font-size:16px;font-weight:800;">H2H EVIA — Integrated Demo</div>
-        <div style="font-size:11px;opacity:0.9;">Mood Score + Live GPT AI • Employee -&gt; Manager -&gt; HCM <span id="ev-ai-status" style="background:#16a34a;padding:1px 6px;border-radius:6px;margin-left:6px;">Ready</span></div>
+        <div style="font-size:11px;opacity:0.9;">Mood Score + Gemini Companion • Employee -&gt; Manager -&gt; HCM <span id="ev-ai-status" style="background:#16a34a;padding:1px 6px;border-radius:6px;margin-left:6px;">Ready</span></div>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;">
         <button type="button" class="ev-role-btn active" id="ev-btn-mgr">Panel Manager</button>
@@ -397,11 +397,11 @@
     </div>
 
     <div class="ev-keybar">
-      <b>OpenAI API Key:</b>
-      <input type="password" id="ev-api-input" placeholder="Tempel OpenAI API Key di sini (sk-...)" />
+      <b>Gemini API Key:</b>
+      <input type="password" id="ev-api-input" placeholder="Tempel Gemini API Key di sini (AIza...)" />
       <button type="button" class="ev-btn1" id="ev-api-save">Simpan Key</button>
       <button type="button" class="ev-btn2" id="ev-api-clear">Hapus</button>
-      <span id="ev-key-badge" class="ev-key-pill" style="background:#fef3c7;color:#92400e;">Mode Fallback (Belum ada Key)</span>
+      <span id="ev-key-badge" class="ev-key-pill" style="background:#fef3c7;color:#92400e;">Smart Companion Mode</span>
     </div>
 
     <div class="ev-scen">
@@ -607,8 +607,8 @@
 
   <script>
     (function() {
-      var STORAGE_KEY = "evia_openai_api_key_v1";
-      var OPENAI_MODEL = "gpt-4o-mini";
+      var STORAGE_KEY = "evia_gemini_api_key_v1";
+      var cachedModelName = "";
       var quotaCoolingUntil = 0;
       var currentMoodScore = 82;
       var currentMoodStatus = "Stable";
@@ -618,7 +618,7 @@
       var SYSTEM_INSTRUCTION = [
         "Kamu adalah EVIA, teman ngobrol wellbeing yang hangat, peka, dan nyambung sama Gen Z di lingkungan kerja.",
         "Cara bicaramu: santai, manusiawi, seperti teman dekat yang ngerti psikologi dan peduli—tidak kaku, tidak menggurui, tidak seperti bot atau kamus.",
-        "Perhatikan detail curhatan user dan riwayat obrolan sebelumnya. Kalau user bingung karena banyak kerjaan dan deadline numpuk, bantu urai prioritas dengan langkah kecil yang praktis (misalnya pisahkan mana yang urgent/bisa dikerjakan 15-30 menit dulu, lalu ambil jeda napas) tanpa bikin makin kewalahan. Kalau user cerita soal pasangan/pacar atau relasi pribadi yang bikin kepikiran, dengarkan dan bantu pisahkan pikiran di kantor vs urusan pribadi dengan empati.",
+        "Perhatikan detail curhatan user dan riwayat obrolan sebelumnya. Kalau user cerita konflik keluarga/orang tua (misal berantem sama mama), diomelin atasan, kerjaan/deadline numpuk, sedih/galau, atau urusan pacar/relasi, beri respons yang empatik, relevan, dan memberi langkah kecil yang membumi.",
         "Jangan mendiagnosis gangguan mental atau memberi saran medis/obat.",
         "Kamu juga boleh menyesuaikan skor mood (15-95) jika emosi user berubah cukup jelas berdasarkan pesannya.",
         "Jawab ringkas dan mengalir (maksimal 2 paragraf pendek), pakai tanda baca yang wajar dan bersih."
@@ -684,6 +684,7 @@
       }
 
       function setApiKey(val) {
+        cachedModelName = "";
         quotaCoolingUntil = 0;
         try {
           if (val) localStorage.setItem(STORAGE_KEY, val.trim());
@@ -697,17 +698,17 @@
         var badge = document.getElementById("ev-key-badge");
         var st = document.getElementById("ev-ai-status");
         if (k) {
-          badge.textContent = "Live: " + OPENAI_MODEL;
+          badge.textContent = cachedModelName ? ("Gemini: " + cachedModelName) : "Gemini Key Aktif";
           badge.style.background = "#dcfce7";
           badge.style.color = "#166534";
-          st.textContent = "GPT Live";
+          st.textContent = "Gemini Ready";
           st.style.background = "#16a34a";
         } else {
-          badge.textContent = "Mode Fallback (Belum ada Key)";
-          badge.style.background = "#fef3c7";
-          badge.style.color = "#92400e";
-          st.textContent = "Fallback";
-          st.style.background = "#d97706";
+          badge.textContent = "Smart Companion Mode";
+          badge.style.background = "#e0f2fe";
+          badge.style.color = "#0369a1";
+          st.textContent = "Companion";
+          st.style.background = "#0284c7";
         }
       }
 
@@ -931,20 +932,59 @@
         toast("Mood: " + (lb || currentMoodStatus) + " (" + currentMoodScore + "/100)");
       }
 
+      function getRecentUserContext() {
+        var recent = [];
+        for (var i = 0; i < conversationHistory.length; i++) {
+          if (conversationHistory[i].role === "user" && conversationHistory[i].parts && conversationHistory[i].parts[0]) {
+            recent.push((conversationHistory[i].parts[0].text || "").toLowerCase());
+          }
+        }
+        return recent.slice(-3).join(" ");
+      }
+
       function smartContextualFallback(msg, score) {
         var t = (msg || "").toLowerCase();
+        var ctx = getRecentUserContext();
+        var combined = ctx + " " + t;
         var nextScore = score;
         var scoreChanged = false;
+
+        var hasFamilyFight = (t.indexOf("mama") !== -1 || t.indexOf("ibu") !== -1 || t.indexOf("ortu") !== -1 || t.indexOf("orang tua") !== -1 || t.indexOf("keluarga") !== -1) &&
+          (t.indexOf("berantem") !== -1 || t.indexOf("marah") !== -1 || t.indexOf("ribut") !== -1 || t.indexOf("syedih") !== -1 || t.indexOf("sedih") !== -1 || ctx.indexOf("syedih") !== -1 || ctx.indexOf("sedih") !== -1);
+
+        if (hasFamilyFight || t.indexOf("berantem sama mama") !== -1 || t.indexOf("berantem sama ibu") !== -1) {
+          nextScore = Math.max(25, score - 12);
+          scoreChanged = (nextScore !== score);
+          return {
+            reply: "Berantem sama mama tuh rasanya beda ya dibanding stres kerja—sering bikin dada sesek dan kepikiran terus karena dekat sama rumah. Tarik napas pelan dulu ya, nggak harus langsung nyelesaiin semuanya pas emosi lagi panas.\n\nKalau boleh cerita, soal apa yang bikin kalian jadi selisih paham, dan sekarang lo lebih pengin ditenangin dulu atau nyari cara ngomongnya nanti?",
+            new_score: nextScore,
+            new_status: nextScore < 38 ? "Burnout Risk" : (nextScore < 52 ? "Stressed" : "Okay"),
+            score_changed: scoreChanged,
+            score_reason: "Skor menyesuaikan karena ada konflik keluarga yang bikin sedih."
+          };
+        }
+
+        if (t.indexOf("diomelin") !== -1 || t.indexOf("dimarahin") !== -1 || t.indexOf("atasan") !== -1 || t.indexOf("bos") !== -1) {
+          nextScore = Math.max(25, score - 12);
+          scoreChanged = (nextScore !== score);
+          return {
+            reply: "Habis diomelin atasan tuh wajar banget bikin hati ciut atau kepikiran terus, apalagi kalau soal kerjaan yang udah kita usahain. Coba pisahin dulu antara bagian yang memang perlu diperbaiki di kerjaan dan rasa nggak enaknya di hati.\n\nTeguran tadi bikin lo lebih ngerasa kecewa sama diri sendiri, atau bingung harus mulai benerin bagian mana dulu?",
+            new_score: nextScore,
+            new_status: nextScore < 38 ? "Burnout Risk" : (nextScore < 52 ? "Stressed" : "Okay"),
+            score_changed: scoreChanged,
+            score_reason: "Skor menyesuaikan karena tekanan setelah mendapat teguran kerja."
+          };
+        }
 
         if (t.indexOf("pacar") !== -1 || t.indexOf("hubungan") !== -1 || t.indexOf("doi") !== -1 || t.indexOf("relasi") !== -1) {
           nextScore = Math.max(25, score - 8);
           scoreChanged = (nextScore !== score);
           return {
-            reply: "Pantes makin kepikiran ya kalau urusan kantor lagi padat, terus di sisi lain ada pikiran soal pacar yang ikut nimbrung. Coba pisahin dulu sementara: mana yang bisa diobrolin pelan-pelan sama dia nanti setelah jam kerja, dan mana yang cuma asumsi di kepala. Lagi ada hal apa nih yang bikin lo kepikiran soal dia?",
+            reply: "Pantes makin kepikiran ya kalau ada urusan relasi atau pacar yang ikut nimbrung di tengah hari. Coba pisahin dulu sementara: mana yang bisa diobrolin pelan-pelan di waktu yang pas, dan mana yang cuma tebakan di kepala.\n\nLagi ada hal apa nih yang bikin lo kepikiran soal dia?",
             new_score: nextScore,
             new_status: nextScore < 38 ? "Burnout Risk" : (nextScore < 52 ? "Stressed" : "Okay"),
             score_changed: scoreChanged,
-            score_reason: "Skor menyesuaikan karena ada beban pikiran terkait relasi selain kerjaan."
+            score_reason: "Skor menyesuaikan karena ada beban pikiran terkait relasi."
           };
         }
 
@@ -952,7 +992,7 @@
           nextScore = Math.max(25, score - 12);
           scoreChanged = (nextScore !== score);
           return {
-            reply: "Wajar banget bikin kepala nge-freeze kalau kerjaan sama deadline dateng barengan dan semuanya kelihatan penting. Coba pakai cara ringan ini dulu: tulis semua list-nya di kertas, lalu pilih cuma 1 tugas paling dekat deadlinenya atau paling gampang diberesin dalam 20 menit ke depan. Sisanya biarin nunggu antrean dulu, nggak usah dipikirin semua sekaligus.",
+            reply: "Wajar banget bikin kepala nge-freeze kalau kerjaan sama deadline dateng barengan dan semuanya kelihatan penting. Coba pakai cara ringan ini dulu: tulis semua list-nya, lalu pilih cuma 1 tugas paling dekat deadlinenya atau paling gampang diberesin dalam 20 menit ke depan.\n\nSisanya biarin nunggu antrean dulu, nggak usah dipikirin semua sekaligus.",
             new_score: nextScore,
             new_status: nextScore < 38 ? "Burnout Risk" : (nextScore < 52 ? "Stressed" : "Okay"),
             score_changed: scoreChanged,
@@ -960,21 +1000,31 @@
           };
         }
 
-        if (t.indexOf("capek") !== -1 || t.indexOf("lelah") !== -1 || t.indexOf("drain") !== -1 || t.indexOf("sedih") !== -1) {
-          nextScore = Math.max(20, score - 10);
+        if (t.indexOf("syedih") !== -1 || t.indexOf("sedih") !== -1 || t.indexOf("capek") !== -1 || t.indexOf("lelah") !== -1 || t.indexOf("drain") !== -1 || t.indexOf("galau") !== -1) {
+          nextScore = Math.max(22, score - 10);
           scoreChanged = (nextScore !== score);
           return {
-            reply: "Kedengarannya lo beneran lagi butuh jeda nih. Capek atau sedih tuh bukan tanda lo lemah, cuma sinyal badan sama kepala lo lagi kehabisan bensin. Coba tarik napas pelan 3 kali, minum air putih, lalu ceritain aja bagian mana yang paling kerasa berat sekarang.",
+            reply: "Kedengarannya lo beneran lagi ngerasa berat nih. Ngerasa sedih atau capek tuh valid kok, nggak harus buru-buru ditahan sendirian.\n\nCoba tarik napas pelan sebentar, terus ceritain aja pelan-pelan apa yang lagi bikin lo ngerasa kayak gini.",
             new_score: nextScore,
             new_status: nextScore < 38 ? "Burnout Risk" : "Stressed",
             score_changed: scoreChanged,
-            score_reason: "Skor turun ringan karena terdeteksi kelelahan emosional."
+            score_reason: "Skor menyesuaikan karena terdeteksi rasa sedih atau lelah."
           };
         }
 
         if (t.trim() === "curhat" || t.trim() === "halo" || t.trim() === "hai" || t.trim() === "hi" || t.indexOf("mau curhat") !== -1) {
           return {
-            reply: "Hey, aku di sini kok. Lagi ada hal apa nih yang bikin lo pengin cerita, soal kerjaan, relasi, atau hal lain?",
+            reply: "Hey, aku di sini kok. Lagi ada hal apa nih yang bikin lo pengin cerita, soal kerjaan, keluarga, relasi, atau hal lain?",
+            new_score: score,
+            new_status: currentMoodStatus,
+            score_changed: false,
+            score_reason: ""
+          };
+        }
+
+        if (combined.indexOf("mama") !== -1 || combined.indexOf("atasan") !== -1 || combined.indexOf("kerjaan") !== -1) {
+          return {
+            reply: "Aku masih nyimak cerita lo kok. Dari hal yang baru aja lo ceritain, bagian mana yang paling bikin lo kepikiran sekarang—dan lo lebih pengin didengerin dulu atau nyari langkah kecil buat ngadepinnya?",
             new_score: score,
             new_status: currentMoodStatus,
             score_changed: false,
@@ -999,14 +1049,43 @@
         return "Burnout Risk";
       }
 
+      function isTextChatModelName(name) {
+        var lower = (name || "").toLowerCase();
+        var blockedTokens = [
+          "-tts", "_tts", "tts",
+          "-image", "_image", "image",
+          "audio", "native-audio", "live", "imagen", "veo", "embedding", "aqa"
+        ];
+        for (var i = 0; i < blockedTokens.length; i++) {
+          if (lower.indexOf(blockedTokens[i]) !== -1) return false;
+        }
+        return true;
+      }
+
       function fetchWithTimeout(url, options, timeoutMs) {
         var controller = new AbortController();
-        var id = setTimeout(function() { controller.abort(); }, timeoutMs || 8000);
+        var id = setTimeout(function() { controller.abort(); }, timeoutMs || 6500);
         var opts = Object.assign({}, options || {}, { signal: controller.signal });
         return fetch(url, opts).finally(function() { clearTimeout(id); });
       }
 
-      function parseGptResponseJson(rawText) {
+      async function callGeminiGenerate(apiKey, modelName, contents) {
+        var endpoint = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(modelName) + ":generateContent?key=" + encodeURIComponent(apiKey);
+        return await fetchWithTimeout(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            system_instruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
+            contents: contents,
+            generationConfig: {
+              temperature: 0.85,
+              maxOutputTokens: 420
+            }
+          })
+        }, 6500);
+      }
+
+      function parseGeminiResponseJson(rawText) {
         var cleaned = decodeEscapes(rawText.replace(/^```(?:json)?\s*|\s*```$/gi, "").trim());
         var replyText = cleaned;
         var newScore = currentMoodScore;
@@ -1042,71 +1121,78 @@
         };
       }
 
-      async function askGptLive(userMessage, mode) {
+      async function askGeminiCompanion(userMessage, mode) {
         var apiKey = getApiKey();
-        if (!apiKey) {
-          return smartContextualFallback(userMessage, currentMoodScore);
-        }
+        var usedLiveApi = false;
+        var result = null;
 
-        if (Date.now() < quotaCoolingUntil) {
-          var fbCool = smartContextualFallback(userMessage, currentMoodScore);
-          fbCool.reply = fbCool.reply + " (Catatan: Kuota/rate limit OpenAI sedang cooling down sebentar, pakai jawaban lokal nyambung dulu ya.)";
-          return fbCool;
-        }
+        if (apiKey && Date.now() >= quotaCoolingUntil) {
+          var promptText = [
+            "[Mode: " + mode + " | MoodScoreSaatIni: " + currentMoodScore + "/100 | StatusSaatIni: " + currentMoodStatus + "]",
+            "Pesan user: " + userMessage,
+            "Balas HANYA dalam format JSON valid tanpa markdown backtick dengan kunci:",
+            '{"reply": "jawaban hangat ala Gen Z yang nyambung dengan konteks & riwayat", "ai_mood_score": angka_15_sampai_95, "score_reason": "alasan singkat jika skor berubah atau kosongkan"}'
+          ].join("\n");
 
-        var promptText = [
-          "[Mode: " + mode + " | MoodScoreSaatIni: " + currentMoodScore + "/100 | StatusSaatIni: " + currentMoodStatus + "]",
-          "Pesan user: " + userMessage,
-          "Balas HANYA dalam format JSON valid tanpa markdown backtick dengan kunci:",
-          '{"reply": "jawaban hangat ala Gen Z yang nyambung dengan konteks & riwayat", "ai_mood_score": angka_15_sampai_95, "score_reason": "alasan singkat jika skor berubah atau kosongkan"}'
-        ].join("\n");
+          var contents = conversationHistory.slice(-10).concat([
+            { role: "user", parts: [{ text: promptText }] }
+          ]);
 
-        var messages = [{ role: "system", content: SYSTEM_INSTRUCTION }]
-          .concat(conversationHistory.slice(-10))
-          .concat([{ role: "user", content: promptText }]);
-
-        try {
-          var res = await fetchWithTimeout("https://api.openai.com/v1/chat/completions", {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "Authorization": "Bearer " + apiKey
-            },
-            body: JSON.stringify({
-              model: OPENAI_MODEL,
-              messages: messages,
-              temperature: 0.85,
-              max_tokens: 420
-            })
-          }, 8000);
-
-          if (!res.ok) {
-            if (res.status === 429) {
-              quotaCoolingUntil = Date.now() + 25000;
+          var candidates = [];
+          if (cachedModelName && isTextChatModelName(cachedModelName)) {
+            candidates.push(cachedModelName);
+          }
+          ["gemini-2.5-flash", "gemini-2.0-flash"].forEach(function(m) {
+            if (isTextChatModelName(m) && candidates.indexOf(m) === -1) {
+              candidates.push(m);
             }
-            var fbErr = smartContextualFallback(userMessage, currentMoodScore);
-            fbErr.reply = fbErr.reply + " (Catatan: API OpenAI merespons status " + res.status + " pada model " + OPENAI_MODEL + ".)";
-            return fbErr;
-          }
+          });
 
-          var data = await res.json();
-          var rawText = "";
-          if (data.choices && data.choices[0] && data.choices[0].message && typeof data.choices[0].message.content === "string") {
-            rawText = data.choices[0].message.content.trim();
-          }
+          for (var i = 0; i < candidates.length; i++) {
+            var modelName = candidates[i];
+            try {
+              var res = await callGeminiGenerate(apiKey, modelName, contents);
+              if (!res.ok) {
+                if (cachedModelName === modelName) {
+                  cachedModelName = "";
+                  refreshKeyBadge();
+                }
+                if (res.status === 429) {
+                  quotaCoolingUntil = Date.now() + 30000;
+                  break;
+                }
+                if (res.status === 404 || res.status === 400) {
+                  continue;
+                }
+                break;
+              }
 
-          var parsedResult = parseGptResponseJson(rawText);
-          conversationHistory.push({ role: "user", content: userMessage });
-          conversationHistory.push({ role: "assistant", content: parsedResult.reply });
-          if (conversationHistory.length > 14) {
-            conversationHistory = conversationHistory.slice(-14);
+              var data = await res.json();
+              var rawText = "";
+              if (data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) {
+                rawText = data.candidates[0].content.parts.map(function(p) { return p.text || ""; }).join("").trim();
+              }
+              if (rawText) {
+                cachedModelName = modelName;
+                refreshKeyBadge();
+                result = parseGeminiResponseJson(rawText);
+                usedLiveApi = true;
+                break;
+              }
+            } catch (err) {}
           }
-          return parsedResult;
-        } catch (err) {
-          var fbNet = smartContextualFallback(userMessage, currentMoodScore);
-          fbNet.reply = fbNet.reply + " (Catatan: Koneksi ke API OpenAI timeout atau terputus.)";
-          return fbNet;
         }
+
+        if (!usedLiveApi) {
+          result = smartContextualFallback(userMessage, currentMoodScore);
+        }
+
+        conversationHistory.push({ role: "user", parts: [{ text: userMessage }] });
+        conversationHistory.push({ role: "model", parts: [{ text: result.reply }] });
+        if (conversationHistory.length > 14) {
+          conversationHistory = conversationHistory.slice(-14);
+        }
+        return result;
       }
 
       function applyAiScoreUpdate(payload) {
@@ -1115,7 +1201,7 @@
           currentMoodScore = payload.new_score;
           currentMoodStatus = payload.new_status || statusFromScore(currentMoodScore);
           var lvl = currentMoodScore >= 85 ? 5 : (currentMoodScore >= 75 ? 4 : (currentMoodScore >= 60 ? 3 : (currentMoodScore >= 45 ? 2 : 1)));
-          var reasonText = payload.score_reason ? payload.score_reason : ("Skor diperbarui AI berdasarkan cerita kamu (" + currentMoodScore + "/100).");
+          var reasonText = payload.score_reason ? payload.score_reason : ("Skor diperbarui berdasarkan cerita kamu (" + currentMoodScore + "/100).");
           applyMood(lvl, currentMoodStatus, currentMoodStatus, currentMoodScore, reasonText);
         }
       }
@@ -1169,13 +1255,13 @@
       document.getElementById("ev-api-save").addEventListener("click", function() {
         var val = document.getElementById("ev-api-input").value.trim();
         setApiKey(val);
-        toast(val ? "OpenAI API Key tersimpan di browser!" : "API Key kosong, pakai mode fallback.");
+        toast(val ? "Gemini API Key tersimpan di browser!" : "Kembali ke Smart Companion Mode.");
       });
 
       document.getElementById("ev-api-clear").addEventListener("click", function() {
         document.getElementById("ev-api-input").value = "";
         setApiKey("");
-        toast("API Key dihapus.");
+        toast("API Key dihapus, pakai Smart Companion Mode.");
       });
 
       document.getElementById("ev-btn-mgr").addEventListener("click", function() {
@@ -1216,8 +1302,8 @@
         if (!v) return;
         addChat("u", v);
         inp.value = "";
-        var loadingBubble = addChat("b", "Lagi mikirin jawaban yang nyambung...");
-        var payload = await askGptLive(v, "chat");
+        var loadingBubble = addChat("b", "Lagi nyimak...");
+        var payload = await askGeminiCompanion(v, "chat");
         loadingBubble.textContent = decodeEscapes((payload && payload.reply) ? payload.reply : "Aku dengerin kok.");
         applyAiScoreUpdate(payload);
         document.getElementById("ev-chat-box").scrollTop = document.getElementById("ev-chat-box").scrollHeight;
@@ -1235,7 +1321,7 @@
         addCall("Anast", v);
         inp.value = "";
         var loadingLine = addCall("EVIA Psychology AI", "...");
-        var payload = await askGptLive(v, "call");
+        var payload = await askGeminiCompanion(v, "call");
         loadingLine.innerHTML = "<b>EVIA Psychology AI:</b> " + decodeEscapes((payload && payload.reply) ? payload.reply : "Aku dengerin kok.");
         applyAiScoreUpdate(payload);
         document.getElementById("ev-call-tr").scrollTop = document.getElementById("ev-call-tr").scrollHeight;
@@ -1253,7 +1339,7 @@
 
       document.getElementById("ev-ground-btn").addEventListener("click", async function() {
         var line = addCall("EVIA Psychology AI", "...");
-        var payload = await askGptLive("Pandu aku latihan grounding singkat yang santai dan hangat buat nenangin pikiran", "call");
+        var payload = await askGeminiCompanion("Pandu aku latihan grounding singkat yang santai dan hangat buat nenangin pikiran", "call");
         line.innerHTML = "<b>EVIA Psychology AI:</b> " + decodeEscapes((payload && payload.reply) ? payload.reply : "Coba lihat 5 benda di sekitar lo, sentuh 4 permukaan, dengerin 3 suara, lalu tarik napas pelan.");
       });
 
