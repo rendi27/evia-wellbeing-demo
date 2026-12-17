@@ -617,7 +617,7 @@
       var SYSTEM_INSTRUCTION = [
         "Kamu adalah EVIA, teman ngobrol wellbeing yang hangat, peka, dan nyambung sama Gen Z di lingkungan kerja.",
         "Cara bicaramu: santai, manusiawi, seperti teman dekat yang ngerti psikologi dan peduli—tidak kaku, tidak menggurui, tidak seperti bot atau kamus.",
-        "Perhatikan detail curhatan user dan riwayat obrolan sebelumnya. Kalau user bingung karena banyak kerjaan dan deadline numpuk, bantu urai prioritas dengan langkah kecil yang praktis (misalnya pisahkan mana yang urgent/bisa dikerjakan 15-30 menit dulu, lalu ambil jeda napas) tanpa bikin makin kewalahan.",
+        "Perhatikan detail curhatan user dan riwayat obrolan sebelumnya. Kalau user bingung karena banyak kerjaan dan deadline numpuk, bantu urai prioritas dengan langkah kecil yang praktis (misalnya pisahkan mana yang urgent/bisa dikerjakan 15-30 menit dulu, lalu ambil jeda napas) tanpa bikin makin kewalahan. Kalau user cerita soal pasangan/pacar atau relasi pribadi yang bikin kepikiran, dengarkan dan bantu pisahkan pikiran di kantor vs urusan pribadi dengan empati.",
         "Jangan mendiagnosis gangguan mental atau memberi saran medis/obat.",
         "Kamu juga boleh menyesuaikan skor mood (15-95) jika emosi user berubah cukup jelas berdasarkan pesannya.",
         "Jawab ringkas dan mengalir (maksimal 2 paragraf pendek), pakai tanda baca yang wajar dan bersih."
@@ -935,7 +935,19 @@
         var nextScore = score;
         var scoreChanged = false;
 
-        if (t.indexOf("deadline") !== -1 || t.indexOf("numpuk") !== -1 || t.indexOf("bingung") !== -1 || t.indexOf("kerjaan") !== -1) {
+        if (t.indexOf("pacar") !== -1 || t.indexOf("hubungan") !== -1 || t.indexOf("doi") !== -1 || t.indexOf("relasi") !== -1) {
+          nextScore = Math.max(25, score - 8);
+          scoreChanged = (nextScore !== score);
+          return {
+            reply: "Pantes makin kepikiran ya kalau urusan kantor lagi padat, terus di sisi lain ada pikiran soal pacar yang ikut nimbrung. Coba pisahin dulu sementara: mana yang bisa diobrolin pelan-pelan sama dia nanti setelah jam kerja, dan mana yang cuma asumsi di kepala. Lagi ada hal apa nih yang bikin lo kepikiran soal dia?",
+            new_score: nextScore,
+            new_status: nextScore < 38 ? "Burnout Risk" : (nextScore < 52 ? "Stressed" : "Okay"),
+            score_changed: scoreChanged,
+            score_reason: "Skor menyesuaikan karena ada beban pikiran terkait relasi selain kerjaan."
+          };
+        }
+
+        if (t.indexOf("deadline") !== -1 || t.indexOf("numpuk") !== -1 || t.indexOf("bingung") !== -1 || t.indexOf("kerjaan") !== -1 || t.indexOf("kantor") !== -1 || t.indexOf("stress") !== -1) {
           nextScore = Math.max(25, score - 12);
           scoreChanged = (nextScore !== score);
           return {
@@ -959,7 +971,7 @@
           };
         }
 
-        if (t.trim() === "curhat" || t.trim() === "halo" || t.trim() === "hai" || t.trim() === "hi") {
+        if (t.trim() === "curhat" || t.trim() === "halo" || t.trim() === "hai" || t.trim() === "hi" || t.indexOf("mau curhat") !== -1) {
           return {
             reply: "Hey, aku di sini kok. Lagi ada hal apa nih yang bikin lo pengin cerita, soal kerjaan, relasi, atau hal lain?",
             new_score: score,
@@ -988,7 +1000,11 @@
 
       function isTextChatModelName(name) {
         var lower = (name || "").toLowerCase();
-        var blockedTokens = ["-tts", "_tts", "tts", "audio", "native-audio", "live", "imagen", "veo", "embedding", "aqa"];
+        var blockedTokens = [
+          "-tts", "_tts", "tts",
+          "-image", "_image", "image",
+          "audio", "native-audio", "live", "imagen", "veo", "embedding", "aqa"
+        ];
         for (var i = 0; i < blockedTokens.length; i++) {
           if (lower.indexOf(blockedTokens[i]) !== -1) return false;
         }
@@ -1133,7 +1149,7 @@
                 cachedModelName = "";
                 refreshKeyBadge();
               }
-              if (res.status === 404 || res.status === 400) {
+              if (res.status === 404 || res.status === 400 || res.status === 429) {
                 continue;
               }
               break;
@@ -1161,6 +1177,11 @@
         }
 
         var fb = smartContextualFallback(userMessage, currentMoodScore);
+        conversationHistory.push({ role: "user", parts: [{ text: userMessage }] });
+        conversationHistory.push({ role: "model", parts: [{ text: fb.reply }] });
+        if (conversationHistory.length > 14) {
+          conversationHistory = conversationHistory.slice(-14);
+        }
         if (lastErrorStatus) {
           fb.reply = fb.reply + " (Catatan: API Gemini merespons status " + lastErrorStatus + (lastErrorModel ? (" pada model " + lastErrorModel) : "") + ".)";
         }
