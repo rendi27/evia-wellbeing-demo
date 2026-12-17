@@ -1,0 +1,1239 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>H2H EVIA — Integrated Wellbeing Demo</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 16px;
+      background: #dfe7f2;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: #0f172a;
+    }
+    #evia-root {
+      max-width: 1280px;
+      margin: 0 auto;
+      background: #e9eff7;
+      padding: 14px;
+      border-radius: 18px;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+    }
+    .ev-top {
+      background: linear-gradient(135deg, #0b3b75, #145da0);
+      color: #fff;
+      border-radius: 14px;
+      padding: 12px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .ev-role-btn {
+      border: 1px solid rgba(255, 255, 255, 0.45);
+      background: rgba(255, 255, 255, 0.15);
+      color: #fff;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .ev-role-btn.active {
+      background: #fff;
+      color: #0b3b75;
+    }
+    .ev-keybar {
+      background: #fff;
+      border: 1px solid #dbe4f0;
+      border-radius: 12px;
+      padding: 9px 12px;
+      margin-bottom: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-size: 11.5px;
+    }
+    .ev-keybar input {
+      flex: 1;
+      min-width: 210px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 11.5px;
+    }
+    .ev-key-pill {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+    }
+    .ev-scen {
+      background: #fff;
+      border: 1px solid #dbe4f0;
+      border-radius: 10px;
+      padding: 8px 12px;
+      margin-bottom: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+    }
+    .ev-sbtn {
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #0f172a;
+      padding: 5px 10px;
+      border-radius: 7px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .ev-sbtn:hover { background: #eff6ff; }
+    .ev-grid {
+      display: grid;
+      grid-template-columns: 370px 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 900px) {
+      .ev-grid { grid-template-columns: 1fr; justify-items: center; }
+    }
+    .ev-phone {
+      width: 370px;
+      height: 700px;
+      background: #fff;
+      border-radius: 36px;
+      border: 8px solid #1e293b;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+      box-shadow: 0 14px 32px rgba(15, 23, 42, 0.15);
+    }
+    .ev-st {
+      background: #0b3b75;
+      color: #fff;
+      padding: 7px 14px;
+      font-size: 11px;
+      display: flex;
+      justify-content: space-between;
+      font-weight: 600;
+    }
+    .ev-ph {
+      background: linear-gradient(135deg, #0b3b75, #1d70b8);
+      color: #fff;
+      padding: 10px 14px 12px;
+      border-bottom-left-radius: 18px;
+      border-bottom-right-radius: 18px;
+    }
+    .ev-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px;
+      background: #f8fafc;
+    }
+    .ev-card {
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 10px;
+      margin-bottom: 9px;
+    }
+    .ev-ct {
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 7px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .ev-moods { display: flex; gap: 4px; }
+    .ev-mbtn {
+      flex: 1;
+      border: 1.5px solid #e2e8f0;
+      background: #f8fafc;
+      border-radius: 8px;
+      padding: 6px 2px;
+      cursor: pointer;
+      text-align: center;
+      font-size: 10px;
+    }
+    .ev-mbtn.active {
+      border-color: #0b3b75;
+      background: #e0f2fe;
+      font-weight: 700;
+    }
+    .ev-btn1 {
+      background: #0b3b75;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-block;
+      text-align: center;
+    }
+    .ev-btn1:hover { background: #092d5a; }
+    .ev-btn2 {
+      background: #e2e8f0;
+      color: #0f172a;
+      border: none;
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-block;
+      text-align: center;
+    }
+    .ev-btn2:hover { background: #cbd5e1; }
+    .ev-rec {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 8px;
+      background: #f8fafc;
+      border: 1px solid #edf2f7;
+      border-radius: 8px;
+      margin-bottom: 6px;
+    }
+    .ev-prog {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 7px 8px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 9px;
+      margin-bottom: 6px;
+      cursor: pointer;
+    }
+    .ev-prog:hover { background: #eff6ff; }
+    .ev-subpage {
+      flex: 1;
+      display: none;
+      flex-direction: column;
+      background: #f8fafc;
+      overflow: hidden;
+    }
+    .ev-subpage-h {
+      background: #fff;
+      border-bottom: 1px solid #e2e8f0;
+      padding: 9px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+    .ev-subpage-b {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px;
+    }
+    .ev-comm-card {
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 11px;
+      padding: 10px;
+      margin-bottom: 8px;
+    }
+    .ev-form-box {
+      background: #f0f9ff;
+      border: 1px solid #bae6fd;
+      border-radius: 10px;
+      padding: 9px;
+      margin-top: 8px;
+    }
+    .ev-inp {
+      width: 100%;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      padding: 6px 8px;
+      font-size: 11px;
+      margin-bottom: 6px;
+      background: #fff;
+    }
+    .ev-chat {
+      flex: 1;
+      display: none;
+      flex-direction: column;
+      background: #f1f5f9;
+      overflow: hidden;
+    }
+    .ev-chat-h {
+      background: #fff;
+      border-bottom: 1px solid #e2e8f0;
+      padding: 9px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+    .ev-chat-m {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .ev-msg-b {
+      max-width: 86%;
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      padding: 8px 11px;
+      border-radius: 12px;
+      font-size: 11.5px;
+      line-height: 1.48;
+      align-self: flex-start;
+      white-space: pre-line;
+    }
+    .ev-msg-u {
+      max-width: 86%;
+      background: #0b3b75;
+      color: #fff;
+      padding: 8px 11px;
+      border-radius: 12px;
+      font-size: 11.5px;
+      line-height: 1.48;
+      align-self: flex-end;
+      white-space: pre-line;
+    }
+    .ev-cf {
+      background: #fff;
+      border-top: 1px solid #e2e8f0;
+      padding: 8px;
+      display: flex;
+      gap: 6px;
+    }
+    .ev-cf input {
+      flex: 1;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 6px 9px;
+      font-size: 11.5px;
+    }
+    .ev-call {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(160deg, #07254a, #0f4c81);
+      color: #fff;
+      z-index: 20;
+      display: none;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 16px 12px;
+    }
+    .ev-dash {
+      width: 100%;
+      background: #fff;
+      border: 1px solid #dbe4f0;
+      border-radius: 16px;
+      padding: 14px;
+    }
+    .ev-kpis {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin: 10px 0;
+    }
+    @media (max-width: 700px) {
+      .ev-kpis { grid-template-columns: repeat(2, 1fr); }
+    }
+    .ev-kpi {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 9px;
+    }
+    .ev-bar-t {
+      width: 100%;
+      height: 8px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 3px;
+    }
+    .ev-bar-f {
+      height: 100%;
+      border-radius: 999px;
+    }
+    .ev-toast {
+      background: #0f172a;
+      color: #fff;
+      padding: 6px 11px;
+      border-radius: 8px;
+      font-size: 11px;
+      margin-bottom: 8px;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="evia-root">
+    <div class="ev-toast" id="ev-toast"></div>
+
+    <div class="ev-top">
+      <div>
+        <div style="font-size:16px;font-weight:800;">H2H EVIA — Integrated Demo</div>
+        <div style="font-size:11px;opacity:0.9;">Mood Score + Live Gemini AI • Employee -&gt; Manager -&gt; HCM <span id="ev-ai-status" style="background:#16a34a;padding:1px 6px;border-radius:6px;margin-left:6px;">Ready</span></div>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button type="button" class="ev-role-btn active" id="ev-btn-mgr">Panel Manager</button>
+        <button type="button" class="ev-role-btn" id="ev-btn-hcm">Panel HCM</button>
+      </div>
+    </div>
+
+    <div class="ev-keybar">
+      <b>Gemini API Key:</b>
+      <input type="password" id="ev-api-input" placeholder="Tempel Gemini API Key di sini (AIza...)" />
+      <button type="button" class="ev-btn1" id="ev-api-save">Simpan Key</button>
+      <button type="button" class="ev-btn2" id="ev-api-clear">Hapus</button>
+      <span id="ev-key-badge" class="ev-key-pill" style="background:#fef3c7;color:#92400e;">Mode Fallback (Belum ada Key)</span>
+    </div>
+
+    <div class="ev-scen">
+      <b>Skenario Cepat:</b>
+      <button type="button" class="ev-sbtn" id="ev-sc-stable">Karyawan Stabil</button>
+      <button type="button" class="ev-sbtn" id="ev-sc-stressed">Tekanan Kerja Meningkat</button>
+      <button type="button" class="ev-sbtn" id="ev-sc-burnout">Early Burnout Risk</button>
+    </div>
+
+    <div class="ev-grid">
+      <div class="ev-phone">
+        <div class="ev-st"><span>09:30</span><span>5G • 100%</span></div>
+
+        <div id="ev-page-home" style="display:flex;flex-direction:column;flex:1;overflow:hidden;">
+          <div class="ev-ph">
+            <div style="font-size:10px;opacity:0.85;">H2H EVIA • Employee App</div>
+            <div style="font-size:16px;font-weight:700;">Hey Anast!</div>
+            <div style="font-size:11px;opacity:0.9;">Your 24/7 Wellbeing Companion</div>
+          </div>
+          <div class="ev-body">
+            <div class="ev-card">
+              <div class="ev-ct"><span>Daily Mood Check-In</span><span style="font-size:10px;color:#64748b;">Hari ini</span></div>
+              <div class="ev-moods">
+                <button type="button" class="ev-mbtn" data-lvl="5" data-st="Thriving" data-lb="Hebat"><div style="font-size:17px;">😄</div><div>On Fire</div></button>
+                <button type="button" class="ev-mbtn active" data-lvl="4" data-st="Stable" data-lb="Baik"><div style="font-size:17px;">🙂</div><div>Aman</div></button>
+                <button type="button" class="ev-mbtn" data-lvl="3" data-st="Okay" data-lb="Biasa"><div style="font-size:17px;">😐</div><div>So-so</div></button>
+                <button type="button" class="ev-mbtn" data-lvl="2" data-st="Stressed" data-lb="Lelah"><div style="font-size:17px;">😟</div><div>Drain</div></button>
+                <button type="button" class="ev-mbtn" data-lvl="1" data-st="Burnout Risk" data-lb="Tertekan"><div style="font-size:17px;">😫</div><div>Overwhelm</div></button>
+              </div>
+            </div>
+
+            <div class="ev-card">
+              <div class="ev-ct"><span>Today's Mood Score</span><span style="font-size:10px;color:#0369a1;">/100</span></div>
+              <div style="display:flex;align-items:center;gap:10px;background:#f0f9ff;border:1px solid #bae6fd;border-radius:10px;padding:9px;">
+                <div>
+                  <div id="ev-score" style="font-size:25px;font-weight:800;color:#0b3b75;line-height:1;">82</div>
+                  <div id="ev-status" style="font-size:10.5px;font-weight:700;color:#0369a1;">Stable</div>
+                </div>
+                <div id="ev-note" style="font-size:10.5px;color:#334155;line-height:1.35;">Vibe kamu lagi cukup oke nih. Tetap jaga ritme, jangan lupa ambil napas di sela kerja ya.</div>
+              </div>
+            </div>
+
+            <div class="ev-card">
+              <div class="ev-ct"><span>Ngobrol sama EVIA</span><span style="font-size:10px;color:#0369a1;">24/7</span></div>
+              <div style="display:flex;gap:6px;">
+                <button type="button" class="ev-btn1" style="flex:1;" id="ev-open-chat">Chat EVIA</button>
+                <button type="button" class="ev-btn2" style="flex:1;" id="ev-open-call">Call Evia</button>
+              </div>
+            </div>
+
+            <div class="ev-card">
+              <div class="ev-ct"><span>Recommended For You</span></div>
+              <div id="ev-recs"></div>
+            </div>
+
+            <div class="ev-card">
+              <div class="ev-ct"><span>Program &amp; Layanan Wellbeing</span><span style="font-size:10px;color:#64748b;">Single Entry Point</span></div>
+              <div id="ev-progs"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="ev-chat" id="ev-page-chat">
+          <div class="ev-chat-h">
+            <button type="button" class="ev-btn2" style="padding:5px 8px;font-size:10.5px;" id="ev-back-home-chat">Kembali</button>
+            <div style="text-align:center;">
+              <div style="font-size:12px;font-weight:800;color:#0b3b75;">EVIA Companion</div>
+              <div id="ev-chat-mood-sub" style="font-size:10px;color:#16a34a;font-weight:600;">Score 82/100 • Stable</div>
+            </div>
+            <button type="button" class="ev-btn2" style="padding:5px 8px;font-size:10.5px;" id="ev-reset-chat">Reset</button>
+          </div>
+          <div class="ev-chat-m" id="ev-chat-box"></div>
+          <div class="ev-cf">
+            <input type="text" id="ev-chat-in" placeholder="Ceritain apa aja yang lagi lo rasain..." />
+            <button type="button" class="ev-btn1" id="ev-chat-send">Kirim</button>
+          </div>
+        </div>
+
+        <div class="ev-subpage" id="ev-page-community">
+          <div class="ev-subpage-h">
+            <button type="button" class="ev-btn2" style="padding:5px 8px;font-size:10.5px;" id="ev-back-home-comm">Kembali</button>
+            <div style="text-align:center;">
+              <div style="font-size:12px;font-weight:800;color:#0b3b75;">Community &amp; Program</div>
+              <div style="font-size:10px;color:#64748b;">Komunitas &amp; Engagement</div>
+            </div>
+            <span style="font-size:10px;font-weight:700;color:#0369a1;">4 Klub</span>
+          </div>
+          <div class="ev-subpage-b" id="ev-comm-list"></div>
+        </div>
+
+        <div class="ev-subpage" id="ev-page-elearning">
+          <div class="ev-subpage-h">
+            <button type="button" class="ev-btn2" style="padding:5px 8px;font-size:10.5px;" id="ev-back-home-learn">Kembali</button>
+            <div style="text-align:center;">
+              <div style="font-size:12px;font-weight:800;color:#0b3b75;">E-Learning &amp; Training</div>
+              <div style="font-size:10px;color:#64748b;">Mental Wellbeing &amp; Resilience</div>
+            </div>
+            <span style="font-size:10px;font-weight:700;color:#0369a1;">LMS</span>
+          </div>
+          <div class="ev-subpage-b" id="ev-learn-list"></div>
+        </div>
+
+        <div class="ev-call" id="ev-call-box">
+          <div style="display:flex;justify-content:space-between;font-size:11px;font-weight:700;">
+            <span>Call Evia</span>
+            <span id="ev-call-sec">00:00</span>
+          </div>
+          <div style="text-align:center;">
+            <div style="width:64px;height:64px;border-radius:999px;background:rgba(255,255,255,0.18);display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:800;margin:0 auto 6px;">AI</div>
+            <div style="font-size:15px;font-weight:800;">EVIA Psychology AI</div>
+            <div id="ev-call-mood-sub" style="font-size:10.5px;opacity:0.9;">Mood 82/100 • Stable</div>
+          </div>
+          <div id="ev-call-tr" style="background:rgba(255,255,255,0.14);border-radius:10px;padding:9px;font-size:11px;line-height:1.42;max-height:185px;overflow-y:auto;"></div>
+          <div>
+            <div style="display:flex;gap:5px;margin-bottom:7px;">
+              <input type="text" id="ev-call-in" style="flex:1;border:none;border-radius:7px;padding:6px 8px;font-size:11px;color:#0f172a;" placeholder="Ceritain aja di sini..." />
+              <button type="button" class="ev-btn1" style="background:#0284c7;" id="ev-call-send">Bicara</button>
+            </div>
+            <div style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;">
+              <button type="button" class="ev-btn2" id="ev-mute-btn">Mic Aktif</button>
+              <button type="button" class="ev-btn2" id="ev-ground-btn">Grounding</button>
+              <button type="button" class="ev-btn1" style="background:#dc2626;" id="ev-end-call">Tutup</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="ev-dash">
+        <div id="ev-view-mgr">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;border-bottom:1px solid #e2e8f0;padding-bottom:9px;">
+            <div>
+              <div style="font-size:16px;font-weight:800;color:#0b3b75;">H2H EVIA for Manager</div>
+              <div style="font-size:11.5px;color:#64748b;">Team Wellbeing Dashboard • Sales Division</div>
+            </div>
+            <span id="ev-mgr-pill" style="background:#dcfce7;color:#166534;font-size:11px;font-weight:700;padding:4px 10px;border-radius:999px;">Status Tim: Terkendali</span>
+          </div>
+          <div class="ev-kpis">
+            <div class="ev-kpi"><div style="font-size:10px;color:#64748b;">Team Wellbeing</div><div id="ev-mgr-score" style="font-size:21px;font-weight:800;">78</div><div id="ev-mgr-sub" style="font-size:10.5px;font-weight:700;color:#0369a1;">Good</div></div>
+            <div class="ev-kpi"><div style="font-size:10px;color:#64748b;">Engagement</div><div id="ev-mgr-eng" style="font-size:21px;font-weight:800;">82</div><div style="font-size:10.5px;font-weight:700;color:#15803d;">High</div></div>
+            <div class="ev-kpi"><div style="font-size:10px;color:#64748b;">Participation</div><div style="font-size:21px;font-weight:800;">76%</div><div style="font-size:10.5px;color:#334155;">Active</div></div>
+            <div class="ev-kpi"><div style="font-size:10px;color:#64748b;">At Risk Members</div><div id="ev-mgr-risk" style="font-size:21px;font-weight:800;color:#dc2626;">12</div><div style="font-size:10.5px;color:#dc2626;">Members</div></div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:9px;">
+            <div class="ev-card" style="margin:0;">
+              <div class="ev-ct"><span>Top Wellbeing Drivers</span></div>
+              <div style="font-size:11px;margin-bottom:7px;">Work-Life Balance: <b id="ev-d-wlb-t">85%</b><div class="ev-bar-t"><div id="ev-d-wlb" class="ev-bar-f" style="width:85%;background:#2563eb;"></div></div></div>
+              <div style="font-size:11px;margin-bottom:7px;">Mental Health: <b id="ev-d-mh-t">74%</b><div class="ev-bar-t"><div id="ev-d-mh" class="ev-bar-f" style="width:74%;background:#10b981;"></div></div></div>
+              <div style="font-size:11px;">Social Connection: <b id="ev-d-sc-t">62%</b><div class="ev-bar-t"><div id="ev-d-sc" class="ev-bar-f" style="width:62%;background:#f59e0b;"></div></div></div>
+            </div>
+            <div class="ev-card" style="margin:0;">
+              <div class="ev-ct"><span>Early Warning Signal</span></div>
+              <div id="ev-mgr-alert" style="background:#ecfdf5;border-left:4px solid #10b981;color:#065f46;padding:8px;border-radius:7px;font-size:11px;line-height:1.4;">Belum ada lonjakan risiko baru dari check-in terakhir. Tim masih aman.</div>
+            </div>
+          </div>
+          <div class="ev-card" style="margin:0;">
+            <div class="ev-ct"><span>Coaching &amp; Intervensi Disarankan EVIA</span></div>
+            <ul id="ev-mgr-act" style="margin:0;padding-left:16px;font-size:11.5px;line-height:1.5;">
+              <li>Lanjutkan check-in ringan mingguan.</li>
+              <li>Dorong pemanfaatan modul E-Learning &amp; Buddy Program.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div id="ev-view-hcm" style="display:none;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;border-bottom:1px solid #e2e8f0;padding-bottom:9px;">
+            <div>
+              <div style="font-size:16px;font-weight:800;color:#0b3b75;">H2H EVIA for HCM</div>
+              <div style="font-size:11.5px;color:#64748b;">Enterprise Wellbeing Intelligence Platform</div>
+            </div>
+            <span style="background:#dcfce7;color:#166534;font-size:11px;font-weight:700;padding:4px 10px;border-radius:999px;">Agregasi Nasional Aktif</span>
+          </div>
+          <div class="ev-kpis">
+            <div class="ev-kpi"><div style="font-size:10px;color:#64748b;">Employee Wellbeing</div><div id="ev-hcm-score" style="font-size:21px;font-weight:800;">78</div><div style="font-size:10.5px;color:#0369a1;">/100</div></div>
+            <div class="ev-kpi"><div style="font-size:10px;color:#64748b;">Total Employees</div><div style="font-size:21px;font-weight:800;">27.749</div><div style="font-size:10.5px;color:#334155;">100%</div></div>
+            <div class="ev-kpi"><div style="font-size:10px;color:#64748b;">At Risk Employees</div><div id="ev-hcm-risk" style="font-size:21px;font-weight:800;color:#dc2626;">2.312</div><div id="ev-hcm-pct" style="font-size:10.5px;color:#dc2626;">8,3%</div></div>
+            <div class="ev-kpi"><div style="font-size:10px;color:#64748b;">Participation</div><div style="font-size:21px;font-weight:800;">68%</div><div style="font-size:10.5px;color:#15803d;">Active</div></div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:9px;">
+            <div class="ev-card" style="margin:0;">
+              <div class="ev-ct"><span>Top Risk Factors</span></div>
+              <div style="font-size:11px;margin-bottom:7px;">Workload Pressure: <b id="ev-r-wl-t">68%</b><div class="ev-bar-t"><div id="ev-r-wl" class="ev-bar-f" style="width:68%;background:#ef4444;"></div></div></div>
+              <div style="font-size:11px;margin-bottom:7px;">Mental Exhaustion: <b id="ev-r-me-t">54%</b><div class="ev-bar-t"><div id="ev-r-me" class="ev-bar-f" style="width:54%;background:#f97316;"></div></div></div>
+              <div style="font-size:11px;">Work-Life Balance Gap: <b id="ev-r-wb-t">49%</b><div class="ev-bar-t"><div id="ev-r-wb" class="ev-bar-f" style="width:49%;background:#f59e0b;"></div></div></div>
+            </div>
+            <div class="ev-card" style="margin:0;">
+              <div class="ev-ct"><span>Program Utilization</span></div>
+              <div style="font-size:11px;margin-bottom:7px;">Wellbeing Touchpoint: <b>72%</b><div class="ev-bar-t"><div class="ev-bar-f" style="width:72%;background:#0b3b75;"></div></div></div>
+              <div style="font-size:11px;margin-bottom:7px;">Coaching &amp; Mentoring: <b>45%</b><div class="ev-bar-t"><div class="ev-bar-f" style="width:45%;background:#0284c7;"></div></div></div>
+              <div style="font-size:11px;">Buddy Program: <b>38%</b><div class="ev-bar-t"><div id="ev-u-bp" class="ev-bar-f" style="width:38%;background:#10b981;"></div></div></div>
+            </div>
+          </div>
+          <div class="ev-card" style="margin:0;">
+            <div class="ev-ct"><span>AI Recommendation Engine (HCM)</span></div>
+            <ul id="ev-hcm-act" style="margin:0;padding-left:16px;font-size:11.5px;line-height:1.5;">
+              <li>Jaga keseimbangan beban kerja di unit sales &amp; operasional.</li>
+              <li>Tingkatkan adopsi 1-on-1 Coaching.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function() {
+      var STORAGE_KEY = "evia_gemini_api_key_v1";
+      var currentMoodScore = 82;
+      var currentMoodStatus = "Stable";
+      var conversationHistory = [];
+      var sec = 0, timer = null, muted = false;
+
+      var SYSTEM_INSTRUCTION = [
+        "Kamu adalah EVIA, teman ngobrol wellbeing yang hangat, peka, dan nyambung sama Gen Z di lingkungan kerja.",
+        "Cara bicaramu: santai, manusiawi, seperti teman dekat yang ngerti psikologi dan peduli—tidak kaku, tidak menggurui, tidak seperti bot atau kamus.",
+        "Perhatikan detail curhatan user dan riwayat obrolan sebelumnya. Kalau user bingung karena banyak kerjaan dan deadline numpuk, bantu urai prioritas dengan langkah kecil yang praktis (misalnya pisahkan mana yang urgent/bisa dikerjakan 15-30 menit dulu, lalu ambil jeda napas) tanpa bikin makin kewalahan.",
+        "Jangan mendiagnosis gangguan mental atau memberi saran medis/obat.",
+        "Kamu juga boleh menyesuaikan skor mood (15-95) jika emosi user berubah cukup jelas berdasarkan pesannya.",
+        "Jawab ringkas dan mengalir (maksimal 2 paragraf pendek), pakai tanda baca yang wajar dan bersih."
+      ].join(" ");
+
+      var recsMap = {
+        high: [{ t: "Morning Motivation", m: "12 min - Video" }, { t: "Focus & Growth Boost", m: "10 min - Article" }],
+        mid: [{ t: "Work-Life Balance Check", m: "7 min - Guide" }, { t: "Mindful Breathing", m: "5 min - Exercise" }],
+        low: [{ t: "Stress Management", m: "8 min - Course" }, { t: "Call Evia", m: "Guided Session" }]
+      };
+
+      var progs = [
+        { k: "TP", bg: "#dbeafe", n: "BCA Touchpoint", d: "Layanan Konseling", act: "toast" },
+        { k: "GYM", bg: "#dcfce7", n: "Gym Corner", d: "Sport & Activities", act: "toast" },
+        { k: "GO", bg: "#fef3c7", n: "BCA GO!", d: "Flexi Time & Activities", act: "toast" },
+        { k: "CM", bg: "#e0e7ff", n: "Coaching & Mentoring", d: "Pengembangan Diri", act: "call" },
+        { k: "CP", bg: "#e0f2fe", n: "Community & Program", d: "Komunitas & Engagement", act: "community" },
+        { k: "EL", bg: "#ede9fe", n: "E-Learning & Training", d: "Learning & Development", act: "elearning" },
+        { k: "FW", bg: "#d1fae5", n: "Financial Wellbeing", d: "Program Keuangan", act: "toast" },
+        { k: "BS", bg: "#dbeafe", n: "Benefits & Services", d: "Benefit Karyawan", act: "toast" }
+      ];
+
+      var communities = [
+        { id: "hiking", name: "Asia Hiking", desc: "Trekking santai, outdoor fresh air & recharge mental bareng." },
+        { id: "lens", name: "Asian Lens", desc: "Fotografi mindful, eksplor detail sekitar & story visual." },
+        { id: "gaming", name: "Asia Gaming", desc: "Mabar santai after-hours buat lepas penat & seru-seruan." },
+        { id: "bowling", name: "Asia Bowling", desc: "Fun game & olahraga ringan bareng rekan lintas unit." }
+      ];
+
+      var hcinspireUrl = "https://hcinspire.bca.co.id/auth/realms/zrea_hcinspire/protocol/openid-connect/auth?client_id=zcli_lms_admin_fe&redirect_uri=https%3A%2F%2Fhcinspire.bca.co.id%2Fmylearning%2Fmylearning&state=b7e4f7e8-a16f-4c12-961d-96ab9008d2b4&response_mode=fragment&response_type=code&scope=openid&nonce=585c67e0-cb18-42a7-a777-f576b899bd31&code_challenge=IggUWvDPPrOuyfsmSRiVYtrPhFK6Qe3FOoo4J8GI6D4&code_challenge_method=S256";
+
+      var elearningCourses = [
+        {
+          title: "E-learning Merubah Stress Menjadi Sukses",
+          meta: "Mental Resilience • 25 min • Self-Paced",
+          summary: "Ubah tekanan kerja & stres jadi energi fokus dan daya tahan mental yang lebih sehat."
+        },
+        {
+          title: "Mindful Burnout Prevention & Emotional Reset",
+          meta: "Mental Health • 20 min • Guided Module",
+          summary: "Kenali tanda awal kelelahan emosional dan bangun rutinitas recovery harian."
+        },
+        {
+          title: "Managing Anxiety & Overthinking at Work",
+          meta: "Stress Management • 18 min • Practical Guide",
+          summary: "Teknik praktis menenangkan pikiran saat target menumpuk dan ekspektasi tinggi."
+        }
+      ];
+
+      function decodeEscapes(str) {
+        if (typeof str !== "string") return "";
+        return str.replace(/\\u([0-9a-fA-F]{4})/g, function(_, hex) {
+          return String.fromCharCode(parseInt(hex, 16));
+        });
+      }
+
+      function getApiKey() {
+        try {
+          return (localStorage.getItem(STORAGE_KEY) || "").trim();
+        } catch (e) {
+          return "";
+        }
+      }
+
+      function setApiKey(val) {
+        try {
+          if (val) localStorage.setItem(STORAGE_KEY, val.trim());
+          else localStorage.removeItem(STORAGE_KEY);
+        } catch (e) {}
+        refreshKeyBadge();
+      }
+
+      function refreshKeyBadge() {
+        var k = getApiKey();
+        var badge = document.getElementById("ev-key-badge");
+        var st = document.getElementById("ev-ai-status");
+        if (k) {
+          badge.textContent = "Live Gemini Aktif";
+          badge.style.background = "#dcfce7";
+          badge.style.color = "#166534";
+          st.textContent = "Gemini Live";
+          st.style.background = "#16a34a";
+        } else {
+          badge.textContent = "Mode Fallback (Belum ada Key)";
+          badge.style.background = "#fef3c7";
+          badge.style.color = "#92400e";
+          st.textContent = "Fallback";
+          st.style.background = "#d97706";
+        }
+      }
+
+      function toast(txt) {
+        var el = document.getElementById("ev-toast");
+        if (!el) return;
+        el.textContent = txt;
+        el.style.display = "block";
+      }
+
+      function showMobilePage(pageId) {
+        ["ev-page-home", "ev-page-chat", "ev-page-community", "ev-page-elearning"].forEach(function(id) {
+          var el = document.getElementById(id);
+          if (!el) return;
+          el.style.display = (id === pageId) ? "flex" : "none";
+        });
+      }
+
+      function renderCommunityPage() {
+        var box = document.getElementById("ev-comm-list");
+        box.innerHTML = "";
+        communities.forEach(function(c) {
+          var card = document.createElement("div");
+          card.className = "ev-comm-card";
+
+          var topRow = document.createElement("div");
+          topRow.style.display = "flex";
+          topRow.style.justifyContent = "space-between";
+          topRow.style.alignItems = "center";
+          topRow.style.gap = "8px";
+
+          var info = document.createElement("div");
+          info.innerHTML = '<div style="font-size:12px;font-weight:800;color:#0b3b75;">' + c.name + '</div>' +
+            '<div style="font-size:10.5px;color:#475569;margin-top:2px;line-height:1.35;">' + c.desc + '</div>';
+
+          var joinBtn = document.createElement("button");
+          joinBtn.type = "button";
+          joinBtn.className = "ev-btn1";
+          joinBtn.textContent = "Join";
+
+          var formBox = document.createElement("div");
+          formBox.className = "ev-form-box";
+          formBox.style.display = "none";
+          formBox.innerHTML =
+            '<div style="font-size:11px;font-weight:700;color:#0b3b75;margin-bottom:6px;">Form Join ' + c.name + '</div>' +
+            '<input type="text" class="ev-inp ev-f-nip" placeholder="NIP (contoh: 123456)" />' +
+            '<input type="text" class="ev-inp ev-f-nama" placeholder="Nama Lengkap" />' +
+            '<input type="text" class="ev-inp ev-f-unit" placeholder="Unit Kerja (contoh: Sales / Ops)" />' +
+            '<div style="display:flex;gap:6px;">' +
+              '<button type="button" class="ev-btn1 ev-f-submit" style="flex:1;">Kirim Pendaftaran</button>' +
+              '<button type="button" class="ev-btn2 ev-f-cancel">Batal</button>' +
+            '</div>' +
+            '<div class="ev-f-status" style="font-size:10.5px;font-weight:700;color:#15803d;margin-top:6px;display:none;"></div>';
+
+          joinBtn.addEventListener("click", function() {
+            formBox.style.display = (formBox.style.display === "none") ? "block" : "none";
+          });
+
+          formBox.querySelector(".ev-f-cancel").addEventListener("click", function() {
+            formBox.style.display = "none";
+          });
+
+          formBox.querySelector(".ev-f-submit").addEventListener("click", function() {
+            var nip = formBox.querySelector(".ev-f-nip").value.trim();
+            var nama = formBox.querySelector(".ev-f-nama").value.trim();
+            var unit = formBox.querySelector(".ev-f-unit").value.trim();
+            var stEl = formBox.querySelector(".ev-f-status");
+            if (!nip || !nama || !unit) {
+              stEl.style.color = "#dc2626";
+              stEl.style.display = "block";
+              stEl.textContent = "Lengkapi NIP, Nama, dan Unit Kerja dulu ya.";
+              return;
+            }
+            stEl.style.color = "#15803d";
+            stEl.style.display = "block";
+            stEl.textContent = "Berhasil join " + c.name + " • " + nama + " (" + nip + " - " + unit + ")";
+            joinBtn.textContent = "Joined";
+            toast("Terdaftar di " + c.name + " a.n. " + nama);
+          });
+
+          topRow.appendChild(info);
+          topRow.appendChild(joinBtn);
+          card.appendChild(topRow);
+          card.appendChild(formBox);
+          box.appendChild(card);
+        });
+      }
+
+      function renderElearningPage() {
+        var box = document.getElementById("ev-learn-list");
+        box.innerHTML = "";
+        elearningCourses.forEach(function(item) {
+          var card = document.createElement("div");
+          card.className = "ev-comm-card";
+          card.innerHTML =
+            '<div style="font-size:12px;font-weight:800;color:#0b3b75;">' + item.title + '</div>' +
+            '<div style="font-size:10px;color:#0369a1;font-weight:600;margin-top:2px;">' + item.meta + '</div>' +
+            '<div style="font-size:10.5px;color:#475569;margin:5px 0 8px;line-height:1.35;">' + item.summary + '</div>' +
+            '<a class="ev-btn1" href="' + hcinspireUrl + '" target="_blank" rel="noopener noreferrer">Start Course</a>';
+          box.appendChild(card);
+        });
+      }
+
+      function updateMoodBadges() {
+        document.getElementById("ev-score").textContent = currentMoodScore;
+        document.getElementById("ev-status").textContent = currentMoodStatus;
+        document.getElementById("ev-chat-mood-sub").textContent = "Score " + currentMoodScore + "/100 • " + currentMoodStatus;
+        document.getElementById("ev-call-mood-sub").textContent = "Mood " + currentMoodScore + "/100 • " + currentMoodStatus;
+      }
+
+      function renderRecs(g) {
+        var box = document.getElementById("ev-recs");
+        box.innerHTML = "";
+        recsMap[g].forEach(function(item) {
+          var row = document.createElement("div");
+          row.className = "ev-rec";
+          row.innerHTML = '<div><div style="font-size:11px;font-weight:700;">' + item.t + '</div><div style="font-size:10px;color:#64748b;">' + item.m + '</div></div>';
+          var btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "ev-btn1";
+          btn.textContent = "Mulai";
+          btn.addEventListener("click", function() {
+            if (item.t.indexOf("Call Evia") !== -1 || item.t.indexOf("Coaching") !== -1) openCall();
+            else toast("Membuka modul: " + item.t);
+          });
+          row.appendChild(btn);
+          box.appendChild(row);
+        });
+      }
+
+      function renderProgs() {
+        var box = document.getElementById("ev-progs");
+        box.innerHTML = "";
+        progs.forEach(function(p) {
+          var row = document.createElement("div");
+          row.className = "ev-prog";
+          row.innerHTML = '<div style="width:30px;height:30px;border-radius:999px;background:' + p.bg + ';color:#0b3b75;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;">' + p.k + '</div>' +
+            '<div><div style="font-size:11.5px;font-weight:700;color:#1e3a8a;">' + p.n + '</div><div style="font-size:10px;color:#475569;">' + p.d + '</div></div>';
+          row.addEventListener("click", function() {
+            if (p.act === "community") {
+              renderCommunityPage();
+              showMobilePage("ev-page-community");
+            } else if (p.act === "elearning") {
+              renderElearningPage();
+              showMobilePage("ev-page-elearning");
+            } else if (p.act === "call") {
+              openCall();
+            } else {
+              toast("Membuka " + p.n + " - " + p.d);
+            }
+          });
+          box.appendChild(row);
+        });
+      }
+
+      function syncDashFromScore(score) {
+        var s = Number(score);
+        var ratio = Math.max(0.25, Math.min(1.15, s / 82));
+        var mgrScore = Math.max(45, Math.min(92, Math.round(78 * ratio)));
+        var mgrEng = Math.max(50, Math.min(94, Math.round(82 * ratio)));
+        var isRisk = s < 55;
+        var mgrRisk = isRisk ? Math.min(28, 12 + Math.round((55 - s) * 0.45)) : Math.max(7, 12 - Math.round((s - 65) * 0.2));
+        var wlb = Math.max(40, Math.min(95, Math.round(85 * ratio)));
+        var mh = Math.max(35, Math.min(92, Math.round(74 * ratio)));
+        var sc = Math.max(35, Math.min(85, Math.round(62 * ratio)));
+
+        var hcmScore = Math.max(60, Math.min(88, Math.round(78 * (0.85 + 0.15 * ratio))));
+        var hcmRiskNum = isRisk ? (2312 + (55 - s) * 18) : Math.max(1980, 2312 - Math.round((s - 65) * 8));
+        var hcmPct = ((hcmRiskNum / 27749) * 100).toFixed(1).replace(".", ",") + "%";
+        var wl = Math.max(45, Math.min(88, Math.round(68 / ratio)));
+        var me = Math.max(35, Math.min(82, Math.round(54 / ratio)));
+        var wb = Math.max(35, Math.min(75, Math.round(49 / ratio)));
+
+        document.getElementById("ev-mgr-score").textContent = mgrScore;
+        document.getElementById("ev-mgr-sub").textContent = mgrScore >= 78 ? "Good" : (mgrScore >= 66 ? "Watch" : "At Risk");
+        document.getElementById("ev-mgr-eng").textContent = mgrEng;
+        document.getElementById("ev-mgr-risk").textContent = mgrRisk;
+        document.getElementById("ev-d-wlb").style.width = wlb + "%"; document.getElementById("ev-d-wlb-t").textContent = wlb + "%";
+        document.getElementById("ev-d-mh").style.width = mh + "%"; document.getElementById("ev-d-mh-t").textContent = mh + "%";
+        document.getElementById("ev-d-sc").style.width = sc + "%"; document.getElementById("ev-d-sc-t").textContent = sc + "%";
+
+        var al = document.getElementById("ev-mgr-alert");
+        var pl = document.getElementById("ev-mgr-pill");
+        if (!isRisk) {
+          al.textContent = "Belum ada lonjakan risiko baru dari check-in terakhir. Tim masih aman.";
+          al.style.background = "#ecfdf5"; al.style.borderLeftColor = "#10b981"; al.style.color = "#065f46";
+          pl.textContent = "Status Tim: Terkendali"; pl.style.background = "#dcfce7"; pl.style.color = "#166534";
+        } else {
+          al.textContent = "Early Warning Signal aktif: terdeteksi tekanan emosional pada anggota tim (skor " + s + "/100).";
+          al.style.background = "#fef2f2"; al.style.borderLeftColor = "#ef4444"; al.style.color = "#7f1d1d";
+          pl.textContent = "Early Warning: Aktif"; pl.style.background = "#fee2e2"; pl.style.color = "#991b1b";
+        }
+
+        document.getElementById("ev-hcm-score").textContent = hcmScore;
+        document.getElementById("ev-hcm-risk").textContent = hcmRiskNum.toLocaleString("id-ID");
+        document.getElementById("ev-hcm-pct").textContent = hcmPct;
+        document.getElementById("ev-r-wl").style.width = wl + "%"; document.getElementById("ev-r-wl-t").textContent = wl + "%";
+        document.getElementById("ev-r-me").style.width = me + "%"; document.getElementById("ev-r-me-t").textContent = me + "%";
+        document.getElementById("ev-r-wb").style.width = wb + "%"; document.getElementById("ev-r-wb-t").textContent = wb + "%";
+      }
+
+      function applyMood(lvl, st, lb, customScore, customNote) {
+        var map = {
+          5: { s: 88, n: "Energi kamu lagi top banget! Cocok buat gas kerja prioritas sambil tetap jaga ritme.", r: "high" },
+          4: { s: 82, n: "Vibe kamu lagi cukup oke nih. Tetap jaga ritme, jangan lupa ambil napas di sela kerja ya.", r: "high" },
+          3: { s: 68, n: "Agak ngerasa biasa aja atau sedikit capek ya? Coba rehat bentar biar kepala nggak penuh.", r: "mid" },
+          2: { s: 52, n: "Kelihatan mulai drain nih. Yuk tarik napas pelan, kasih ruang jeda sebentar.", r: "low" },
+          1: { s: 36, n: "Lagi kerasa berat banget ya? Valid kok kalau lagi down, coba ngobrol atau Call Evia yuk.", r: "low" }
+        };
+        var m = map[lvl] || map[4];
+        currentMoodScore = (typeof customScore === "number") ? customScore : m.s;
+        currentMoodStatus = st || "Stable";
+        document.getElementById("ev-note").textContent = decodeEscapes(customNote || m.n);
+
+        updateMoodBadges();
+        document.querySelectorAll(".ev-mbtn").forEach(function(b) {
+          b.className = "ev-mbtn" + (Number(b.getAttribute("data-lvl")) === Number(lvl) ? " active" : "");
+        });
+        renderRecs(currentMoodScore >= 75 ? "high" : (currentMoodScore >= 60 ? "mid" : "low"));
+        syncDashFromScore(currentMoodScore);
+        toast("Mood: " + (lb || currentMoodStatus) + " (" + currentMoodScore + "/100)");
+      }
+
+      function smartContextualFallback(msg, score) {
+        var t = (msg || "").toLowerCase();
+        var nextScore = score;
+        var scoreChanged = false;
+
+        if (t.indexOf("deadline") !== -1 || t.indexOf("numpuk") !== -1 || t.indexOf("bingung") !== -1 || t.indexOf("kerjaan") !== -1) {
+          nextScore = Math.max(25, score - 12);
+          scoreChanged = (nextScore !== score);
+          return {
+            reply: "Wajar banget bikin kepala nge-freeze kalau kerjaan sama deadline dateng barengan dan semuanya kelihatan penting. Coba pakai cara ringan ini dulu: tulis semua list-nya di kertas, lalu pilih cuma 1 tugas paling dekat deadlinenya atau paling gampang diberesin dalam 20 menit ke depan. Sisanya biarin nunggu antrean dulu, nggak usah dipikirin semua sekaligus.",
+            new_score: nextScore,
+            new_status: nextScore < 38 ? "Burnout Risk" : (nextScore < 52 ? "Stressed" : "Okay"),
+            score_changed: scoreChanged,
+            score_reason: "Skor menyesuaikan karena beban kerja dan deadline lagi numpuk."
+          };
+        }
+
+        if (t.indexOf("capek") !== -1 || t.indexOf("lelah") !== -1 || t.indexOf("drain") !== -1 || t.indexOf("sedih") !== -1) {
+          nextScore = Math.max(20, score - 10);
+          scoreChanged = (nextScore !== score);
+          return {
+            reply: "Kedengarannya lo beneran lagi butuh jeda nih. Capek atau sedih tuh bukan tanda lo lemah, cuma sinyal badan sama kepala lo lagi kehabisan bensin. Coba tarik napas pelan 3 kali, minum air putih, lalu ceritain aja bagian mana yang paling kerasa berat sekarang.",
+            new_score: nextScore,
+            new_status: nextScore < 38 ? "Burnout Risk" : "Stressed",
+            score_changed: scoreChanged,
+            score_reason: "Skor turun ringan karena terdeteksi kelelahan emosional."
+          };
+        }
+
+        if (t.trim() === "curhat" || t.trim() === "halo" || t.trim() === "hai" || t.trim() === "hi") {
+          return {
+            reply: "Hey, aku di sini kok. Lagi ada hal apa nih yang bikin lo pengin cerita, soal kerjaan, relasi, atau hal lain?",
+            new_score: score,
+            new_status: currentMoodStatus,
+            score_changed: false,
+            score_reason: ""
+          };
+        }
+
+        return {
+          reply: "Aku nangkap maksud lo. Supaya lebih kebayang, bagian mana dari situasi itu yang paling bikin lo kepikiran sekarang, dan apa yang paling lo butuhin saat ini: didengerin aja, atau nyari langkah kecil buat ngurai masalahnya?",
+          new_score: score,
+          new_status: currentMoodStatus,
+          score_changed: false,
+          score_reason: ""
+        };
+      }
+
+      function statusFromScore(s) {
+        if (s >= 80) return "Thriving";
+        if (s >= 68) return "Stable";
+        if (s >= 52) return "Okay";
+        if (s >= 38) return "Stressed";
+        return "Burnout Risk";
+      }
+
+      async function askGeminiLive(userMessage, mode) {
+        var apiKey = getApiKey();
+        if (!apiKey) {
+          return smartContextualFallback(userMessage, currentMoodScore);
+        }
+
+        var promptText = [
+          "[Mode: " + mode + " | MoodScoreSaatIni: " + currentMoodScore + "/100 | StatusSaatIni: " + currentMoodStatus + "]",
+          "Pesan user: " + userMessage,
+          "Balas HANYA dalam format JSON valid tanpa markdown backtick dengan kunci:",
+          '{"reply": "jawaban hangat ala Gen Z yang nyambung dengan konteks & riwayat", "ai_mood_score": angka_15_sampai_95, "score_reason": "alasan singkat jika skor berubah atau kosongkan"}'
+        ].join("\n");
+
+        var contents = conversationHistory.slice(-10).concat([
+          { role: "user", parts: [{ text: promptText }] }
+        ]);
+
+        var endpoint = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(apiKey);
+
+        try {
+          var res = await fetch(endpoint, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              system_instruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
+              contents: contents,
+              generationConfig: {
+                temperature: 0.85,
+                maxOutputTokens: 420
+              }
+            })
+          });
+
+          if (!res.ok) {
+            var fb = smartContextualFallback(userMessage, currentMoodScore);
+            fb.reply = fb.reply + " (Catatan: API Gemini merespons status " + res.status + ", cek kembali API key kamu ya.)";
+            return fb;
+          }
+
+          var data = await res.json();
+          var rawText = "";
+          if (data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) {
+            rawText = data.candidates[0].content.parts.map(function(p) { return p.text || ""; }).join("").trim();
+          }
+
+          var cleaned = decodeEscapes(rawText.replace(/^```(?:json)?\s*|\s*```$/gi, "").trim());
+          var replyText = cleaned;
+          var newScore = currentMoodScore;
+          var newStatus = currentMoodStatus;
+          var scoreChanged = false;
+          var scoreReason = "";
+
+          try {
+            var jsonMatch = cleaned.match(/\{[\s\S]*\}/);
+            var parsed = JSON.parse(jsonMatch ? jsonMatch[0] : cleaned);
+            if (parsed && typeof parsed.reply === "string" && parsed.reply.trim()) {
+              replyText = decodeEscapes(parsed.reply.trim());
+            }
+            if (parsed && typeof parsed.ai_mood_score !== "undefined" && parsed.ai_mood_score !== null) {
+              var cand = Math.max(15, Math.min(95, Math.round(Number(parsed.ai_mood_score))));
+              if (!isNaN(cand) && Math.abs(cand - currentMoodScore) >= 4) {
+                newScore = cand;
+                newStatus = statusFromScore(cand);
+                scoreChanged = true;
+              }
+            }
+            if (parsed && typeof parsed.score_reason === "string") {
+              scoreReason = decodeEscapes(parsed.score_reason.trim());
+            }
+          } catch (parseErr) {
+            // Jika model membalas teks biasa non-JSON, gunakan teks bersihnya langsung
+          }
+
+          conversationHistory.push({ role: "user", parts: [{ text: userMessage }] });
+          conversationHistory.push({ role: "model", parts: [{ text: replyText }] });
+          if (conversationHistory.length > 14) {
+            conversationHistory = conversationHistory.slice(-14);
+          }
+
+          return {
+            reply: replyText,
+            new_score: newScore,
+            new_status: newStatus,
+            score_changed: scoreChanged,
+            score_reason: scoreReason
+          };
+        } catch (netErr) {
+          return smartContextualFallback(userMessage, currentMoodScore);
+        }
+      }
+
+      function applyAiScoreUpdate(payload) {
+        if (!payload || typeof payload.new_score !== "number") return;
+        if (payload.score_changed && payload.new_score !== currentMoodScore) {
+          currentMoodScore = payload.new_score;
+          currentMoodStatus = payload.new_status || statusFromScore(currentMoodScore);
+          var lvl = currentMoodScore >= 85 ? 5 : (currentMoodScore >= 75 ? 4 : (currentMoodScore >= 60 ? 3 : (currentMoodScore >= 45 ? 2 : 1)));
+          var reasonText = payload.score_reason ? payload.score_reason : ("Skor diperbarui AI berdasarkan cerita kamu (" + currentMoodScore + "/100).");
+          applyMood(lvl, currentMoodStatus, currentMoodStatus, currentMoodScore, reasonText);
+        }
+      }
+
+      function addChat(who, txt) {
+        var box = document.getElementById("ev-chat-box");
+        var d = document.createElement("div");
+        d.className = who === "u" ? "ev-msg-u" : "ev-msg-b";
+        d.textContent = decodeEscapes(txt);
+        box.appendChild(d);
+        box.scrollTop = box.scrollHeight;
+        return d;
+      }
+
+      function resetChat() {
+        document.getElementById("ev-chat-box").innerHTML = "";
+        conversationHistory = [];
+        addChat("b", "Hey Anast, safe space di sini. Mau curhat, cerita hal random, atau lagi ngerasa gimana nih?");
+      }
+
+      function addCall(sp, txt) {
+        var tr = document.getElementById("ev-call-tr");
+        var d = document.createElement("div");
+        d.style.marginTop = "5px";
+        d.innerHTML = "<b>" + sp + ":</b> " + decodeEscapes(txt);
+        tr.appendChild(d);
+        tr.scrollTop = tr.scrollHeight;
+        return d;
+      }
+
+      function openCall() {
+        document.getElementById("ev-call-box").style.display = "flex";
+        document.getElementById("ev-call-tr").innerHTML = "";
+        addCall("EVIA Psychology AI", "Hey Anast, aku di sini buat dengerin lo dengan santai. Apa yang paling bikin lo kepikiran sekarang?");
+        sec = 0;
+        clearInterval(timer);
+        timer = setInterval(function() {
+          sec++;
+          var m = String(Math.floor(sec / 60)).padStart(2, "0");
+          var s = String(sec % 60).padStart(2, "0");
+          document.getElementById("ev-call-sec").textContent = m + ":" + s;
+        }, 1000);
+      }
+
+      function closeCall() {
+        document.getElementById("ev-call-box").style.display = "none";
+        clearInterval(timer);
+        toast("Sesi Call Evia selesai");
+      }
+
+      document.getElementById("ev-api-save").addEventListener("click", function() {
+        var val = document.getElementById("ev-api-input").value.trim();
+        setApiKey(val);
+        toast(val ? "Gemini API Key tersimpan di browser!" : "API Key kosong, pakai mode fallback.");
+      });
+
+      document.getElementById("ev-api-clear").addEventListener("click", function() {
+        document.getElementById("ev-api-input").value = "";
+        setApiKey("");
+        toast("API Key dihapus.");
+      });
+
+      document.getElementById("ev-btn-mgr").addEventListener("click", function() {
+        document.getElementById("ev-view-mgr").style.display = "block";
+        document.getElementById("ev-view-hcm").style.display = "none";
+        this.className = "ev-role-btn active";
+        document.getElementById("ev-btn-hcm").className = "ev-role-btn";
+      });
+
+      document.getElementById("ev-btn-hcm").addEventListener("click", function() {
+        document.getElementById("ev-view-mgr").style.display = "none";
+        document.getElementById("ev-view-hcm").style.display = "block";
+        this.className = "ev-role-btn active";
+        document.getElementById("ev-btn-mgr").className = "ev-role-btn";
+      });
+
+      document.getElementById("ev-sc-stable").addEventListener("click", function() { applyMood(4, "Stable", "Baik"); });
+      document.getElementById("ev-sc-stressed").addEventListener("click", function() { applyMood(2, "Stressed", "Lelah"); });
+      document.getElementById("ev-sc-burnout").addEventListener("click", function() { applyMood(1, "Burnout Risk", "Tertekan"); });
+
+      document.querySelectorAll(".ev-mbtn").forEach(function(btn) {
+        btn.addEventListener("click", function() {
+          applyMood(btn.getAttribute("data-lvl"), btn.getAttribute("data-st"), btn.getAttribute("data-lb"));
+        });
+      });
+
+      document.getElementById("ev-open-chat").addEventListener("click", function() { showMobilePage("ev-page-chat"); });
+      document.getElementById("ev-back-home-chat").addEventListener("click", function() { showMobilePage("ev-page-home"); });
+      document.getElementById("ev-back-home-comm").addEventListener("click", function() { showMobilePage("ev-page-home"); });
+      document.getElementById("ev-back-home-learn").addEventListener("click", function() { showMobilePage("ev-page-home"); });
+      document.getElementById("ev-reset-chat").addEventListener("click", resetChat);
+      document.getElementById("ev-open-call").addEventListener("click", openCall);
+      document.getElementById("ev-end-call").addEventListener("click", closeCall);
+
+      async function submitChatMessage() {
+        var inp = document.getElementById("ev-chat-in");
+        var v = inp.value.trim();
+        if (!v) return;
+        addChat("u", v);
+        inp.value = "";
+        var loadingBubble = addChat("b", "Lagi mikirin jawaban yang nyambung...");
+        var payload = await askGeminiLive(v, "chat");
+        loadingBubble.textContent = decodeEscapes((payload && payload.reply) ? payload.reply : "Aku dengerin kok.");
+        applyAiScoreUpdate(payload);
+        document.getElementById("ev-chat-box").scrollTop = document.getElementById("ev-chat-box").scrollHeight;
+      }
+
+      document.getElementById("ev-chat-send").addEventListener("click", submitChatMessage);
+      document.getElementById("ev-chat-in").addEventListener("keydown", function(e) {
+        if (e.key === "Enter") submitChatMessage();
+      });
+
+      async function submitCallMessage() {
+        var inp = document.getElementById("ev-call-in");
+        var v = inp.value.trim();
+        if (!v) return;
+        addCall("Anast", v);
+        inp.value = "";
+        var loadingLine = addCall("EVIA Psychology AI", "...");
+        var payload = await askGeminiLive(v, "call");
+        loadingLine.innerHTML = "<b>EVIA Psychology AI:</b> " + decodeEscapes((payload && payload.reply) ? payload.reply : "Aku dengerin kok.");
+        applyAiScoreUpdate(payload);
+        document.getElementById("ev-call-tr").scrollTop = document.getElementById("ev-call-tr").scrollHeight;
+      }
+
+      document.getElementById("ev-call-send").addEventListener("click", submitCallMessage);
+      document.getElementById("ev-call-in").addEventListener("keydown", function(e) {
+        if (e.key === "Enter") submitCallMessage();
+      });
+
+      document.getElementById("ev-mute-btn").addEventListener("click", function() {
+        muted = !muted;
+        this.textContent = muted ? "Mic Mute" : "Mic Aktif";
+      });
+
+      document.getElementById("ev-ground-btn").addEventListener("click", async function() {
+        var line = addCall("EVIA Psychology AI", "...");
+        var payload = await askGeminiLive("Pandu aku latihan grounding singkat yang santai dan hangat buat nenangin pikiran", "call");
+        line.innerHTML = "<b>EVIA Psychology AI:</b> " + decodeEscapes((payload && payload.reply) ? payload.reply : "Coba lihat 5 benda di sekitar lo, sentuh 4 permukaan, dengerin 3 suara, lalu tarik napas pelan.");
+      });
+
+      var savedKey = getApiKey();
+      if (savedKey) {
+        document.getElementById("ev-api-input").value = savedKey;
+      }
+      refreshKeyBadge();
+      renderRecs("high");
+      renderProgs();
+      resetChat();
+      updateMoodBadges();
+      syncDashFromScore(currentMoodScore);
+    })();
+  </script>
+</body>
+</html>
