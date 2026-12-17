@@ -609,6 +609,7 @@
     (function() {
       var STORAGE_KEY = "evia_gemini_api_key_v1";
       var cachedModelName = "";
+      var quotaCoolingUntil = 0;
       var currentMoodScore = 82;
       var currentMoodStatus = "Stable";
       var conversationHistory = [];
@@ -684,6 +685,7 @@
 
       function setApiKey(val) {
         cachedModelName = "";
+        quotaCoolingUntil = 0;
         try {
           if (val) localStorage.setItem(STORAGE_KEY, val.trim());
           else localStorage.removeItem(STORAGE_KEY);
@@ -1011,22 +1013,16 @@
         return true;
       }
 
-      function scoreModelPriority(cleanName) {
-        var n = cleanName.toLowerCase();
-        if (n === "gemini-2.5-flash") return 100;
-        if (n.indexOf("gemini-2.5-flash") === 0) return 90;
-        if (n === "gemini-2.0-flash") return 85;
-        if (n.indexOf("gemini-2.0-flash") === 0) return 80;
-        if (n.indexOf("gemini-1.5-flash") !== -1) return 70;
-        if (n.indexOf("flash") !== -1) return 60;
-        if (n.indexOf("gemini-2.5-pro") !== -1) return 50;
-        if (n.indexOf("gemini") !== -1) return 40;
-        return 10;
+      function fetchWithTimeout(url, options, timeoutMs) {
+        var controller = new AbortController();
+        var id = setTimeout(function() { controller.abort(); }, timeoutMs || 5500);
+        var opts = Object.assign({}, options || {}, { signal: controller.signal });
+        return fetch(url, opts).finally(function() { clearTimeout(id); });
       }
 
       async function callGenerateContent(apiKey, modelName, contents) {
         var endpoint = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(modelName) + ":generateContent?key=" + encodeURIComponent(apiKey);
-        return await fetch(endpoint, {
+        return await fetchWithTimeout(endpoint, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -1037,38 +1033,7 @@
               maxOutputTokens: 420
             }
           })
-        });
-      }
-
-      async function buildCandidateModels(apiKey) {
-        var candidates = [];
-
-        try {
-          var listUrl = "https://generativelanguage.googleapis.com/v1beta/models?key=" + encodeURIComponent(apiKey);
-          var listRes = await fetch(listUrl);
-          if (listRes.ok) {
-            var listData = await listRes.json();
-            var models = Array.isArray(listData.models) ? listData.models : [];
-            var fromApi = models
-              .filter(function(m) {
-                var methods = m.supportedGenerationMethods || [];
-                var cleanName = (m.name || "").replace(/^models\//, "");
-                return methods.indexOf("generateContent") !== -1 && cleanName && isTextChatModelName(cleanName);
-              })
-              .map(function(m) { return (m.name || "").replace(/^models\//, ""); })
-              .sort(function(a, b) { return scoreModelPriority(b) - scoreModelPriority(a); });
-
-            candidates = candidates.concat(fromApi);
-          }
-        } catch (e) {}
-
-        var defaults = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash-latest", "gemini-1.5-flash"];
-        for (var i = 0; i < defaults.length; i++) {
-          if (isTextChatModelName(defaults[i]) && candidates.indexOf(defaults[i]) === -1) {
-            candidates.push(defaults[i]);
-          }
-        }
-        return candidates;
+        }, 6500);
       }
 
       function parseGeminiResponseJson(rawText) {
@@ -1113,6 +1078,12 @@
           return smartContextualFallback(userMessage, currentMoodScore);
         }
 
+        if (Date.now() < quotaCoolingUntil) {
+          var fbCool = smartContextualFallback(userMessage, currentMoodScore);
+          fbCool.reply = fbCool.reply + " (Catatan: Kuota/rate limit Gemini sedang cooling down sebentar, pakai jawaban lokal nyambung dulu ya.)";
+          return fbCool;
+        }
+
         var promptText = [
           "[Mode: " + mode + " | MoodScoreSaatIni: " + currentMoodScore + "/100 | StatusSaatIni: " + currentMoodStatus + "]",
           "Pesan user: " + userMessage,
@@ -1128,18 +1099,18 @@
         if (cachedModelName && isTextChatModelName(cachedModelName)) {
           orderedModels.push(cachedModelName);
         }
-        var discovered = await buildCandidateModels(apiKey);
-        for (var d = 0; d < discovered.length; d++) {
-          if (orderedModels.indexOf(discovered[d]) === -1) {
-            orderedModels.push(discovered[d]);
+        var quickCandidates = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"];
+        for (var i = 0; i < quickCandidates.length; i++) {
+          if (orderedModels.indexOf(quickCandidates[i]) === -1) {
+            orderedModels.push(quickCandidates[i]);
           }
         }
 
         var lastErrorStatus = 0;
         var lastErrorModel = "";
 
-        for (var i = 0; i < orderedModels.length; i++) {
-          var modelName = orderedModels[i];
+        for (var mIdx = 0; mIdx < orderedModels.length; mIdx++) {
+          var modelName = orderedModels[mIdx];
           try {
             var res = await callGenerateContent(apiKey, modelName, contents);
             if (!res.ok) {
@@ -1149,7 +1120,11 @@
                 cachedModelName = "";
                 refreshKeyBadge();
               }
-              if (res.status === 404 || res.status === 400 || res.status === 429) {
+              if (res.status === 429) {
+                quotaCoolingUntil = Date.now() + 25000;
+                break;
+              }
+              if (res.status === 404 || res.status === 400) {
                 continue;
               }
               break;
