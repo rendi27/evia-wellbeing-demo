@@ -541,7 +541,7 @@
           <div class="ev-kpis">
             <div class="ev-kpi"><div style="font-size:10px;color:#64748b;">Team Wellbeing</div><div id="ev-mgr-score" style="font-size:21px;font-weight:800;">78</div><div id="ev-mgr-sub" style="font-size:10.5px;font-weight:700;color:#0369a1;">Good</div></div>
             <div class="ev-kpi"><div style="font-size:10px;color:#64748b;">Engagement</div><div id="ev-mgr-eng" style="font-size:21px;font-weight:800;">82</div><div style="font-size:10.5px;font-weight:700;color:#15803d;">High</div></div>
-            <div class="ev-kpi"><div style="font-size:10px;color:#64748b;">Participation</div><div style="font-size:21px;font-weight:800;">76%</div><div style="font-size:10.5px;color:#334155;">Active</div></div>
+            <div class="ev-kpi"><div style="font-size:10px;color:#64748b;">Participation</div><div id="ev-mgr-part" style="font-size:21px;font-weight:800;">76%</div><div style="font-size:10.5px;color:#334155;">Active</div></div>
             <div class="ev-kpi"><div style="font-size:10px;color:#64748b;">At Risk Members</div><div id="ev-mgr-risk" style="font-size:21px;font-weight:800;color:#dc2626;">12</div><div style="font-size:10.5px;color:#dc2626;">Members</div></div>
           </div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:9px;">
@@ -608,6 +608,7 @@
   <script>
     (function() {
       var STORAGE_KEY = "evia_gemini_api_key_v1";
+      var cachedModelName = "";
       var currentMoodScore = 82;
       var currentMoodStatus = "Stable";
       var conversationHistory = [];
@@ -682,6 +683,7 @@
       }
 
       function setApiKey(val) {
+        cachedModelName = "";
         try {
           if (val) localStorage.setItem(STORAGE_KEY, val.trim());
           else localStorage.removeItem(STORAGE_KEY);
@@ -694,7 +696,7 @@
         var badge = document.getElementById("ev-key-badge");
         var st = document.getElementById("ev-ai-status");
         if (k) {
-          badge.textContent = "Live Gemini Aktif";
+          badge.textContent = cachedModelName ? ("Live: " + cachedModelName) : "Live Gemini Aktif";
           badge.style.background = "#dcfce7";
           badge.style.color = "#166534";
           st.textContent = "Gemini Live";
@@ -984,10 +986,76 @@
         return "Burnout Risk";
       }
 
+      async function resolveAvailableModel(apiKey) {
+        if (cachedModelName) return cachedModelName;
+
+        try {
+          var listUrl = "https://generativelanguage.googleapis.com/v1beta/models?key=" + encodeURIComponent(apiKey);
+          var listRes = await fetch(listUrl);
+          if (listRes.ok) {
+            var listData = await listRes.json();
+            var models = Array.isArray(listData.models) ? listData.models : [];
+            var supported = models.filter(function(m) {
+              var methods = m.supportedGenerationMethods || [];
+              return methods.indexOf("generateContent") !== -1 && typeof m.name === "string";
+            });
+
+            var preferredKeywords = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash", "flash", "gemini"];
+            for (var k = 0; k < preferredKeywords.length; k++) {
+              var kw = preferredKeywords[k];
+              var found = supported.find(function(m) { return m.name.indexOf(kw) !== -1; });
+              if (found) {
+                cachedModelName = found.name.replace(/^models\//, "");
+                refreshKeyBadge();
+                return cachedModelName;
+              }
+            }
+
+            if (supported.length > 0) {
+              cachedModelName = supported[0].name.replace(/^models\//, "");
+              refreshKeyBadge();
+              return cachedModelName;
+            }
+          }
+        } catch (e) {
+          // Lanjut ke daftar fallback model jika endpoint list models gagal
+        }
+
+        var fallbackCandidates = ["gemini-2.0-flash", "gemini-1.5-flash-latest", "gemini-1.5-flash"];
+        for (var i = 0; i < fallbackCandidates.length; i++) {
+          var cand = fallbackCandidates[i];
+          var testUrl = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(cand) + ":generateContent?key=" + encodeURIComponent(apiKey);
+          try {
+            var probe = await fetch(testUrl, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                contents: [{ role: "user", parts: [{ text: "ping" }] }],
+                generationConfig: { maxOutputTokens: 8 }
+              })
+            });
+            if (probe.ok) {
+              cachedModelName = cand;
+              refreshKeyBadge();
+              return cachedModelName;
+            }
+          } catch (e2) {}
+        }
+
+        return "";
+      }
+
       async function askGeminiLive(userMessage, mode) {
         var apiKey = getApiKey();
         if (!apiKey) {
           return smartContextualFallback(userMessage, currentMoodScore);
+        }
+
+        var modelName = await resolveAvailableModel(apiKey);
+        if (!modelName) {
+          var fbNoModel = smartContextualFallback(userMessage, currentMoodScore);
+          fbNoModel.reply = fbNoModel.reply + " (Catatan: Tidak ditemukan model Gemini yang aktif untuk API key ini.)";
+          return fbNoModel;
         }
 
         var promptText = [
@@ -1001,7 +1069,7 @@
           { role: "user", parts: [{ text: promptText }] }
         ]);
 
-        var endpoint = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(apiKey);
+        var endpoint = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(modelName) + ":generateContent?key=" + encodeURIComponent(apiKey);
 
         try {
           var res = await fetch(endpoint, {
@@ -1018,8 +1086,11 @@
           });
 
           if (!res.ok) {
+            if (res.status === 404) {
+              cachedModelName = "";
+            }
             var fb = smartContextualFallback(userMessage, currentMoodScore);
-            fb.reply = fb.reply + " (Catatan: API Gemini merespons status " + res.status + ", cek kembali API key kamu ya.)";
+            fb.reply = fb.reply + " (Catatan: API Gemini merespons status " + res.status + " pada model " + modelName + ".)";
             return fb;
           }
 
