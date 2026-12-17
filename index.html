@@ -588,8 +588,8 @@
             </div>
             <div class="ev-card" style="margin:0;">
               <div class="ev-ct"><span>Program Utilization</span></div>
-              <div style="font-size:11px;margin-bottom:7px;">Wellbeing Touchpoint: <b>72%</b><div class="ev-bar-t"><div class="ev-bar-f" style="width:72%;background:#0b3b75;"></div></div></div>
-              <div style="font-size:11px;margin-bottom:7px;">Coaching &amp; Mentoring: <b>45%</b><div class="ev-bar-t"><div class="ev-bar-f" style="width:45%;background:#0284c7;"></div></div></div>
+              <div style="font-size:11px;margin-bottom:7px;">Wellbeing Touchpoint: <b>72%</b><div class="ev-bar-t"><div id="ev-u-tp" class="ev-bar-f" style="width:72%;background:#0b3b75;"></div></div></div>
+              <div style="font-size:11px;margin-bottom:7px;">Coaching &amp; Mentoring: <b>45%</b><div class="ev-bar-t"><div id="ev-u-cm" class="ev-bar-f" style="width:45%;background:#0284c7;"></div></div></div>
               <div style="font-size:11px;">Buddy Program: <b>38%</b><div class="ev-bar-t"><div id="ev-u-bp" class="ev-bar-f" style="width:38%;background:#10b981;"></div></div></div>
             </div>
           </div>
@@ -986,8 +986,18 @@
         return "Burnout Risk";
       }
 
+      function isTextChatModelName(name) {
+        var lower = (name || "").toLowerCase();
+        var blockedTokens = ["-tts", "_tts", "tts", "audio", "native-audio", "live", "imagen", "veo", "embedding", "aqa"];
+        for (var i = 0; i < blockedTokens.length; i++) {
+          if (lower.indexOf(blockedTokens[i]) !== -1) return false;
+        }
+        return true;
+      }
+
       async function resolveAvailableModel(apiKey) {
-        if (cachedModelName) return cachedModelName;
+        if (cachedModelName && isTextChatModelName(cachedModelName)) return cachedModelName;
+        cachedModelName = "";
 
         try {
           var listUrl = "https://generativelanguage.googleapis.com/v1beta/models?key=" + encodeURIComponent(apiKey);
@@ -995,15 +1005,26 @@
           if (listRes.ok) {
             var listData = await listRes.json();
             var models = Array.isArray(listData.models) ? listData.models : [];
-            var supported = models.filter(function(m) {
+            var supportedTextModels = models.filter(function(m) {
               var methods = m.supportedGenerationMethods || [];
-              return methods.indexOf("generateContent") !== -1 && typeof m.name === "string";
+              var cleanName = (m.name || "").replace(/^models\//, "");
+              return methods.indexOf("generateContent") !== -1 && cleanName && isTextChatModelName(cleanName);
             });
 
-            var preferredKeywords = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash", "flash", "gemini"];
+            var preferredKeywords = [
+              "gemini-2.5-flash",
+              "gemini-2.0-flash",
+              "gemini-1.5-flash",
+              "gemini-2.5-pro",
+              "flash",
+              "gemini"
+            ];
             for (var k = 0; k < preferredKeywords.length; k++) {
               var kw = preferredKeywords[k];
-              var found = supported.find(function(m) { return m.name.indexOf(kw) !== -1; });
+              var found = supportedTextModels.find(function(m) {
+                var cleanName = m.name.replace(/^models\//, "");
+                return cleanName.indexOf(kw) !== -1;
+              });
               if (found) {
                 cachedModelName = found.name.replace(/^models\//, "");
                 refreshKeyBadge();
@@ -1011,19 +1032,20 @@
               }
             }
 
-            if (supported.length > 0) {
-              cachedModelName = supported[0].name.replace(/^models\//, "");
+            if (supportedTextModels.length > 0) {
+              cachedModelName = supportedTextModels[0].name.replace(/^models\//, "");
               refreshKeyBadge();
               return cachedModelName;
             }
           }
         } catch (e) {
-          // Lanjut ke daftar fallback model jika endpoint list models gagal
+          // Lanjut ke daftar fallback model teks jika endpoint list models gagal
         }
 
-        var fallbackCandidates = ["gemini-2.0-flash", "gemini-1.5-flash-latest", "gemini-1.5-flash"];
+        var fallbackCandidates = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash-latest", "gemini-1.5-flash"];
         for (var i = 0; i < fallbackCandidates.length; i++) {
           var cand = fallbackCandidates[i];
+          if (!isTextChatModelName(cand)) continue;
           var testUrl = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(cand) + ":generateContent?key=" + encodeURIComponent(apiKey);
           try {
             var probe = await fetch(testUrl, {
@@ -1054,7 +1076,7 @@
         var modelName = await resolveAvailableModel(apiKey);
         if (!modelName) {
           var fbNoModel = smartContextualFallback(userMessage, currentMoodScore);
-          fbNoModel.reply = fbNoModel.reply + " (Catatan: Tidak ditemukan model Gemini yang aktif untuk API key ini.)";
+          fbNoModel.reply = fbNoModel.reply + " (Catatan: Tidak ditemukan model Gemini teks yang aktif untuk API key ini.)";
           return fbNoModel;
         }
 
@@ -1086,8 +1108,9 @@
           });
 
           if (!res.ok) {
-            if (res.status === 404) {
+            if (res.status === 404 || res.status === 400) {
               cachedModelName = "";
+              refreshKeyBadge();
             }
             var fb = smartContextualFallback(userMessage, currentMoodScore);
             fb.reply = fb.reply + " (Catatan: API Gemini merespons status " + res.status + " pada model " + modelName + ".)";
