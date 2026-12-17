@@ -388,7 +388,7 @@
     <div class="ev-top">
       <div>
         <div style="font-size:16px;font-weight:800;">H2H EVIA — Integrated Demo</div>
-        <div style="font-size:11px;opacity:0.9;">Mood Score + Live Gemini AI • Employee -&gt; Manager -&gt; HCM <span id="ev-ai-status" style="background:#16a34a;padding:1px 6px;border-radius:6px;margin-left:6px;">Ready</span></div>
+        <div style="font-size:11px;opacity:0.9;">Mood Score + Live GPT AI • Employee -&gt; Manager -&gt; HCM <span id="ev-ai-status" style="background:#16a34a;padding:1px 6px;border-radius:6px;margin-left:6px;">Ready</span></div>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;">
         <button type="button" class="ev-role-btn active" id="ev-btn-mgr">Panel Manager</button>
@@ -397,8 +397,8 @@
     </div>
 
     <div class="ev-keybar">
-      <b>Gemini API Key:</b>
-      <input type="password" id="ev-api-input" placeholder="Tempel Gemini API Key di sini (AIza...)" />
+      <b>OpenAI API Key:</b>
+      <input type="password" id="ev-api-input" placeholder="Tempel OpenAI API Key di sini (sk-...)" />
       <button type="button" class="ev-btn1" id="ev-api-save">Simpan Key</button>
       <button type="button" class="ev-btn2" id="ev-api-clear">Hapus</button>
       <span id="ev-key-badge" class="ev-key-pill" style="background:#fef3c7;color:#92400e;">Mode Fallback (Belum ada Key)</span>
@@ -607,8 +607,8 @@
 
   <script>
     (function() {
-      var STORAGE_KEY = "evia_gemini_api_key_v1";
-      var cachedModelName = "";
+      var STORAGE_KEY = "evia_openai_api_key_v1";
+      var OPENAI_MODEL = "gpt-4o-mini";
       var quotaCoolingUntil = 0;
       var currentMoodScore = 82;
       var currentMoodStatus = "Stable";
@@ -684,7 +684,6 @@
       }
 
       function setApiKey(val) {
-        cachedModelName = "";
         quotaCoolingUntil = 0;
         try {
           if (val) localStorage.setItem(STORAGE_KEY, val.trim());
@@ -698,10 +697,10 @@
         var badge = document.getElementById("ev-key-badge");
         var st = document.getElementById("ev-ai-status");
         if (k) {
-          badge.textContent = cachedModelName ? ("Live: " + cachedModelName) : "Live Gemini Aktif";
+          badge.textContent = "Live: " + OPENAI_MODEL;
           badge.style.background = "#dcfce7";
           badge.style.color = "#166534";
-          st.textContent = "Gemini Live";
+          st.textContent = "GPT Live";
           st.style.background = "#16a34a";
         } else {
           badge.textContent = "Mode Fallback (Belum ada Key)";
@@ -1000,43 +999,14 @@
         return "Burnout Risk";
       }
 
-      function isTextChatModelName(name) {
-        var lower = (name || "").toLowerCase();
-        var blockedTokens = [
-          "-tts", "_tts", "tts",
-          "-image", "_image", "image",
-          "audio", "native-audio", "live", "imagen", "veo", "embedding", "aqa"
-        ];
-        for (var i = 0; i < blockedTokens.length; i++) {
-          if (lower.indexOf(blockedTokens[i]) !== -1) return false;
-        }
-        return true;
-      }
-
       function fetchWithTimeout(url, options, timeoutMs) {
         var controller = new AbortController();
-        var id = setTimeout(function() { controller.abort(); }, timeoutMs || 5500);
+        var id = setTimeout(function() { controller.abort(); }, timeoutMs || 8000);
         var opts = Object.assign({}, options || {}, { signal: controller.signal });
         return fetch(url, opts).finally(function() { clearTimeout(id); });
       }
 
-      async function callGenerateContent(apiKey, modelName, contents) {
-        var endpoint = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(modelName) + ":generateContent?key=" + encodeURIComponent(apiKey);
-        return await fetchWithTimeout(endpoint, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            system_instruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
-            contents: contents,
-            generationConfig: {
-              temperature: 0.85,
-              maxOutputTokens: 420
-            }
-          })
-        }, 6500);
-      }
-
-      function parseGeminiResponseJson(rawText) {
+      function parseGptResponseJson(rawText) {
         var cleaned = decodeEscapes(rawText.replace(/^```(?:json)?\s*|\s*```$/gi, "").trim());
         var replyText = cleaned;
         var newScore = currentMoodScore;
@@ -1072,7 +1042,7 @@
         };
       }
 
-      async function askGeminiLive(userMessage, mode) {
+      async function askGptLive(userMessage, mode) {
         var apiKey = getApiKey();
         if (!apiKey) {
           return smartContextualFallback(userMessage, currentMoodScore);
@@ -1080,7 +1050,7 @@
 
         if (Date.now() < quotaCoolingUntil) {
           var fbCool = smartContextualFallback(userMessage, currentMoodScore);
-          fbCool.reply = fbCool.reply + " (Catatan: Kuota/rate limit Gemini sedang cooling down sebentar, pakai jawaban lokal nyambung dulu ya.)";
+          fbCool.reply = fbCool.reply + " (Catatan: Kuota/rate limit OpenAI sedang cooling down sebentar, pakai jawaban lokal nyambung dulu ya.)";
           return fbCool;
         }
 
@@ -1091,76 +1061,52 @@
           '{"reply": "jawaban hangat ala Gen Z yang nyambung dengan konteks & riwayat", "ai_mood_score": angka_15_sampai_95, "score_reason": "alasan singkat jika skor berubah atau kosongkan"}'
         ].join("\n");
 
-        var contents = conversationHistory.slice(-10).concat([
-          { role: "user", parts: [{ text: promptText }] }
-        ]);
+        var messages = [{ role: "system", content: SYSTEM_INSTRUCTION }]
+          .concat(conversationHistory.slice(-10))
+          .concat([{ role: "user", content: promptText }]);
 
-        var orderedModels = [];
-        if (cachedModelName && isTextChatModelName(cachedModelName)) {
-          orderedModels.push(cachedModelName);
-        }
-        var quickCandidates = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"];
-        for (var i = 0; i < quickCandidates.length; i++) {
-          if (orderedModels.indexOf(quickCandidates[i]) === -1) {
-            orderedModels.push(quickCandidates[i]);
+        try {
+          var res = await fetchWithTimeout("https://api.openai.com/v1/chat/completions", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "Authorization": "Bearer " + apiKey
+            },
+            body: JSON.stringify({
+              model: OPENAI_MODEL,
+              messages: messages,
+              temperature: 0.85,
+              max_tokens: 420
+            })
+          }, 8000);
+
+          if (!res.ok) {
+            if (res.status === 429) {
+              quotaCoolingUntil = Date.now() + 25000;
+            }
+            var fbErr = smartContextualFallback(userMessage, currentMoodScore);
+            fbErr.reply = fbErr.reply + " (Catatan: API OpenAI merespons status " + res.status + " pada model " + OPENAI_MODEL + ".)";
+            return fbErr;
           }
-        }
 
-        var lastErrorStatus = 0;
-        var lastErrorModel = "";
-
-        for (var mIdx = 0; mIdx < orderedModels.length; mIdx++) {
-          var modelName = orderedModels[mIdx];
-          try {
-            var res = await callGenerateContent(apiKey, modelName, contents);
-            if (!res.ok) {
-              lastErrorStatus = res.status;
-              lastErrorModel = modelName;
-              if (cachedModelName === modelName) {
-                cachedModelName = "";
-                refreshKeyBadge();
-              }
-              if (res.status === 429) {
-                quotaCoolingUntil = Date.now() + 25000;
-                break;
-              }
-              if (res.status === 404 || res.status === 400) {
-                continue;
-              }
-              break;
-            }
-
-            var data = await res.json();
-            var rawText = "";
-            if (data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) {
-              rawText = data.candidates[0].content.parts.map(function(p) { return p.text || ""; }).join("").trim();
-            }
-
-            cachedModelName = modelName;
-            refreshKeyBadge();
-
-            var parsedResult = parseGeminiResponseJson(rawText);
-            conversationHistory.push({ role: "user", parts: [{ text: userMessage }] });
-            conversationHistory.push({ role: "model", parts: [{ text: parsedResult.reply }] });
-            if (conversationHistory.length > 14) {
-              conversationHistory = conversationHistory.slice(-14);
-            }
-            return parsedResult;
-          } catch (netErr) {
-            lastErrorModel = modelName;
+          var data = await res.json();
+          var rawText = "";
+          if (data.choices && data.choices[0] && data.choices[0].message && typeof data.choices[0].message.content === "string") {
+            rawText = data.choices[0].message.content.trim();
           }
-        }
 
-        var fb = smartContextualFallback(userMessage, currentMoodScore);
-        conversationHistory.push({ role: "user", parts: [{ text: userMessage }] });
-        conversationHistory.push({ role: "model", parts: [{ text: fb.reply }] });
-        if (conversationHistory.length > 14) {
-          conversationHistory = conversationHistory.slice(-14);
+          var parsedResult = parseGptResponseJson(rawText);
+          conversationHistory.push({ role: "user", content: userMessage });
+          conversationHistory.push({ role: "assistant", content: parsedResult.reply });
+          if (conversationHistory.length > 14) {
+            conversationHistory = conversationHistory.slice(-14);
+          }
+          return parsedResult;
+        } catch (err) {
+          var fbNet = smartContextualFallback(userMessage, currentMoodScore);
+          fbNet.reply = fbNet.reply + " (Catatan: Koneksi ke API OpenAI timeout atau terputus.)";
+          return fbNet;
         }
-        if (lastErrorStatus) {
-          fb.reply = fb.reply + " (Catatan: API Gemini merespons status " + lastErrorStatus + (lastErrorModel ? (" pada model " + lastErrorModel) : "") + ".)";
-        }
-        return fb;
       }
 
       function applyAiScoreUpdate(payload) {
@@ -1223,7 +1169,7 @@
       document.getElementById("ev-api-save").addEventListener("click", function() {
         var val = document.getElementById("ev-api-input").value.trim();
         setApiKey(val);
-        toast(val ? "Gemini API Key tersimpan di browser!" : "API Key kosong, pakai mode fallback.");
+        toast(val ? "OpenAI API Key tersimpan di browser!" : "API Key kosong, pakai mode fallback.");
       });
 
       document.getElementById("ev-api-clear").addEventListener("click", function() {
@@ -1271,7 +1217,7 @@
         addChat("u", v);
         inp.value = "";
         var loadingBubble = addChat("b", "Lagi mikirin jawaban yang nyambung...");
-        var payload = await askGeminiLive(v, "chat");
+        var payload = await askGptLive(v, "chat");
         loadingBubble.textContent = decodeEscapes((payload && payload.reply) ? payload.reply : "Aku dengerin kok.");
         applyAiScoreUpdate(payload);
         document.getElementById("ev-chat-box").scrollTop = document.getElementById("ev-chat-box").scrollHeight;
@@ -1289,7 +1235,7 @@
         addCall("Anast", v);
         inp.value = "";
         var loadingLine = addCall("EVIA Psychology AI", "...");
-        var payload = await askGeminiLive(v, "call");
+        var payload = await askGptLive(v, "call");
         loadingLine.innerHTML = "<b>EVIA Psychology AI:</b> " + decodeEscapes((payload && payload.reply) ? payload.reply : "Aku dengerin kok.");
         applyAiScoreUpdate(payload);
         document.getElementById("ev-call-tr").scrollTop = document.getElementById("ev-call-tr").scrollHeight;
@@ -1307,7 +1253,7 @@
 
       document.getElementById("ev-ground-btn").addEventListener("click", async function() {
         var line = addCall("EVIA Psychology AI", "...");
-        var payload = await askGeminiLive("Pandu aku latihan grounding singkat yang santai dan hangat buat nenangin pikiran", "call");
+        var payload = await askGptLive("Pandu aku latihan grounding singkat yang santai dan hangat buat nenangin pikiran", "call");
         line.innerHTML = "<b>EVIA Psychology AI:</b> " + decodeEscapes((payload && payload.reply) ? payload.reply : "Coba lihat 5 benda di sekitar lo, sentuh 4 permukaan, dengerin 3 suara, lalu tarik napas pelan.");
       });
 
